@@ -1,6 +1,7 @@
 // Báo cáo tháng gửi tỉnh (mẫu XA003, 19 bảng / 7 phụ lục): cấu trúc bảng, tính tự động, kiểm tra, lưu trữ.
 // Số liệu từng ô lưu ở bảng bao_cao_thang (ghi qua hàm luu_bao_cao_thang); phân công + khoá kỳ lưu ở cau_hinh khoá 'bao_cao_thang'.
 import { supabase } from './supabase';
+import { docDongSo } from './baoCaoTuan';
 
 export const KHOA_BCTH = 'bao_cao_thang';
 
@@ -315,7 +316,7 @@ export function nguonTuanBaoCao(nv: { id: string; ten: string }[], cn: { nhiem_v
   const moiNhat = new Map<string, string>();   // cn xếp mới nhất trước
   for (const c of cn) {
     if (moiNhat.has(c.nhiem_vu_id) || new Date(c.luc).getTime() > moc) continue;
-    const m = c.noi_dung.match(/Kết quả: (?:hoàn thành )?([\d.,]+)\/([\d.,]+)/);
+    const m = docDongSo(c.noi_dung);
     if (m) moiNhat.set(c.nhiem_vu_id, `${m[1]}/${m[2]}`);
   }
   for (const r of NGUON_TUAN) {

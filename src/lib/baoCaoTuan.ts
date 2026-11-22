@@ -44,6 +44,11 @@ export function tuanCua(d: Date, ch: CauHinhBCT, lui = 0): Tuan {
 export type CapNhatTuan = { nhiem_vu_id: string; noi_dung: string; luc: string; phan_tram: number | null; boi_ten: string | null; trang_thai_moi?: string | null };
 export const laBaoCaoTuan = (c: CapNhatTuan, t: Tuan) => c.noi_dung.startsWith(t.tienTo);
 export const boTienTo = (s: string) => s.replace(/^Báo cáo tuần \d+\/\d+:\s*/, '');
+// Dòng số liệu chuẩn "Kết quả: a/b (x%)." do hộp cập nhật ghi ở ĐẦU nội dung (sau tiền tố tuần). Chỉ đọc ở đầu nội dung để lời văn
+// người nhập (vd "… Kết quả: 5/10 …") không bị nhận nhầm là số liệu.
+export const docDongSo = (noiDung: string) => boTienTo(noiDung).trimStart().match(/^Kết quả: (?:hoàn thành )?([\d.,]+)\/([\d.,]+)/);
+// Lời văn người nhập không được bắt đầu một dòng bằng "Kết quả:" / "Tiến độ:" (là dấu hiệu máy đọc): thêm "Ghi chú:" phía trước
+export const lamSachLoiVan = (t: string) => t.split('\n').map((l) => (/^\s*(Kết quả|Tiến độ)\s*:/i.test(l) ? `Ghi chú: ${l.trim()}` : l)).join('\n').trim();
 // Đơn vị rút báo cáo tuần (báo là chưa báo cáo): ghi một dòng đánh dấu, không xoá lịch sử
 export const DAU_RUT = '(Đơn vị rút báo cáo — chưa báo cáo tuần này)';
 export const laRutBaoCao = (noiDung: string) => boTienTo(noiDung).startsWith(DAU_RUT);

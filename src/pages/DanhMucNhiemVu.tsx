@@ -14,7 +14,7 @@ import {
 } from '../lib/danhMucA4';
 import { moTepDrive } from '../components/TepDrive';
 import { khoaChot, chupTuan, daQuaHan, type AnhChup } from '../lib/chotTuan';
-import { baoCaoHieuLuc, BCT_MAC_DINH, boTienTo, chuTre, cuaSoNop, DAU_RUT, gioHan, khoaTuan, KHOA_BCT, kiemTraCuaSoNop, laBaoCaoTuanBatKy, laBaoCaoTuanSau, laRutBaoCao, muonMs, nhanMoc, TEN_THU, tuanCua, type CauHinhBCT, type Tuan } from '../lib/baoCaoTuan';
+import { baoCaoHieuLuc, BCT_MAC_DINH, boTienTo, chuTre, cuaSoNop, DAU_RUT, gioHan, khoaTuan, KHOA_BCT, kiemTraCuaSoNop, laBaoCaoTuanBatKy, laBaoCaoTuanSau, laRutBaoCao, docDongSo, lamSachLoiVan, muonMs, nhanMoc, TEN_THU, tuanCua, type CauHinhBCT, type Tuan } from '../lib/baoCaoTuan';
 import FormVanBan from '../components/FormVanBan';
 import MinhChungVanBan from '../components/MinhChungVanBan';
 import { DangTai, HopLoi, HopThoai, lopO, Nut, O, TieuDeTrang, cx } from '../components/ui';
@@ -68,7 +68,7 @@ const tongTyLeCon = (x: Dong) => {
 const ttHienThi = (x: Dong): { loai: LoaiTT; nhan: string; tyLe?: boolean } => {
   if (x.d.tt_tay || x.con.length || (x.d.danh_gia ?? goiYDanhGia(x.n)).kieu !== 'ty_le') return x.tt;
   const t = tyLeNv(x); if (!t) return x.tt;
-  return t.chiTieu ? (t.dat ? { loai: 'xong', nhan: 'Đạt', tyLe: true } : x.tt.loai === 'qua_han' ? { loai: 'qua_han', nhan: 'Không đạt', tyLe: true } : { loai: x.tt.loai === 'sap_han' ? 'sap_han' : 'dang', nhan: 'Chưa đạt', tyLe: true }) : { loai: 'xong', nhan: 'Đảm bảo', tyLe: true };
+  return t.chiTieu ? (t.dat ? { loai: 'xong', nhan: 'Đạt', tyLe: true } : x.tt.loai === 'qua_han' ? { loai: 'qua_han', nhan: 'Không đạt', tyLe: true } : { loai: x.tt.loai === 'sap_han' ? 'sap_han' : 'dang', nhan: 'Chưa đạt', tyLe: true }) : t.tu > 0 ? { loai: 'xong', nhan: 'Đảm bảo', tyLe: true } : x.tt;   // không chỉ tiêu: có kết quả (> 0) mới là Đảm bảo
 };
 // Cột "Kết quả thực hiện" chỉ ghi phần lời; số liệu (Kết quả: a/b …) và trạng thái tiến độ đã có ở cột Tiến độ / Tình trạng
 const loiKetQua = (noiDung: string) => boTienTo(noiDung).replace(/^Kết quả:.*?\.(\s+|$)/, '').replace(/^Tiến độ: chưa hoàn thành\.\s*/, '').trim();
@@ -536,7 +536,7 @@ export default function DanhMucNhiemVu() {
             moO={(x, khoa, o) => {
               const baoCao = x.n.trang_thai_giao === 'da_duyet' && (quanTri || x.n.chu_tri_don_vi_id === hoSo?.don_vi_id);
               if (khoa === 'ma_tinh') { if (suaDuocBang) setPickTinh(x.n.id); return false; }
-              const duoc = khoa === 'ket_qua_tuan' ? x.canBct && baoCao : khoa === 'tien_do' ? !x.con.length && suaDuocBang : khoa === 'tinh_trang' ? suaDuocBang : suaDuocBang && !!O_SUA[khoa];
+              const duoc = khoa === 'ket_qua_tuan' ? baoCao && (x.canBct || (suaDuocBang && !x.con.length)) : khoa === 'tien_do' ? !x.con.length && suaDuocBang : khoa === 'tinh_trang' ? suaDuocBang : suaDuocBang && !!O_SUA[khoa];
               if (!duoc) return false;
               if (khoa === 'ket_qua_tuan' && loiCuaSo) { setThongBao({ loi: loiCuaSo }); return false; }
               setOSua({ id: x.n.id, khoa, o }); return true;
@@ -1416,15 +1416,20 @@ function ChonTinhTrang({ x, luu }: { x: Dong; luu: (v: { loai: LoaiTT; nhan: str
 // Cập nhật kết quả ngay trong khung bên — ô nhập đổi theo cách đánh giá của nhiệm vụ:
 //   Tỷ lệ: nhập Đạt / Tổng -> % so với chỉ tiêu; Số lượng: số sản phẩm đã xong / yêu cầu; Tiến độ: chọn %; Định kỳ: xác nhận xong kỳ.
 const TEN_DG: Record<KieuDG, string> = { ty_le: 'Tỷ lệ %', so_luong: 'Số lượng', tien_do: 'Tiến độ', ky: 'Theo kỳ' };
-function CapNhatNhanh({ x, laChuTri, quanTri, luuDong, xong, moSan = false, huy, tienTo, truoc = false }: { x: Dong; laChuTri: boolean; quanTri: boolean; luuDong: (p: Partial<DongA4>) => void; xong: () => void; moSan?: boolean; huy?: () => void; tienTo?: string; truoc?: boolean }) {
+function CapNhatNhanh({ x, laChuTri, quanTri, luuDong, xong, moSan = false, huy, tienTo: tienToGoc, truoc = false }: { x: Dong; laChuTri: boolean; quanTri: boolean; luuDong: (p: Partial<DongA4>) => void; xong: () => void; moSan?: boolean; huy?: () => void; tienTo?: string; truoc?: boolean }) {
   const { n } = x;
   const goiY = goiYDanhGia(n);
   const [dg, setDg] = useState<DanhGia>(x.d.danh_gia ?? goiY);
   const [mo, setMoS] = useState(moSan);
   const setMo = (v: boolean) => { if (!v && huy) huy(); else setMoS(v); };
   // Đã báo cáo tuần này: mở lại để sửa (nạp nội dung đã gửi; gửi lại = thay bản cũ) hoặc rút báo cáo
-  const daBao = tienTo ? x.tuanCn[0] ?? null : null;
-  const [noiDung, setNoiDung] = useState(() => (daBao ? boTienTo(daBao.noi_dung).replace(/^Kết quả:.*?\.(\s+|$)/, '') : ''));
+  // Chỉ sửa lời (Thường trực / admin sửa Kết quả thực hiện của nhiệm vụ không thuộc diện báo cáo tuần, vd đã hoàn thành):
+  // sửa đúng báo cáo gần nhất đang hiện trong ô, chỉ lưu lời văn — không đổi tiến độ, tình trạng, số liệu
+  const chiLoi = !!tienToGoc && quanTri && !x.canBct && !x.con.length;
+  const bcGan = chiLoi ? baoCaoGanNhat(x) : null;
+  const tienTo = chiLoi ? bcGan?.noi_dung.match(/^Báo cáo tuần \d+\/\d+:/)?.[0] ?? tienToGoc : tienToGoc;
+  const daBao = tienTo ? (chiLoi ? bcGan : x.tuanCn[0] ?? null) : null;
+  const [noiDung, setNoiDung] = useState(() => (daBao ? loiKetQua(daBao.noi_dung) : ''));
   const [dangRut, setDangRut] = useState(false);
   const rut = async () => {
     if (!tienTo || !window.confirm(`Rút báo cáo ${tienTo.replace(':', '').toLowerCase()} của nhiệm vụ này?\n\nNhiệm vụ trở về "Chưa báo cáo tuần này"; nội dung đã gửi vẫn lưu trong lịch sử cập nhật.`)) return;
@@ -1438,12 +1443,12 @@ function CapNhatNhanh({ x, laChuTri, quanTri, luuDong, xong, moSan = false, huy,
   const slCu = soLieuCua(x);
   const mauDv = mauDonViSua(dg, n);
   // Báo cáo tuần: số đạt của tuần mới bắt đầu trống (không mang số tuần trước sang); đã báo cáo tuần đó thì nạp lại số của chính tuần đó để sửa
-  const mSo = daBao?.noi_dung.match(/Kết quả: (?:hoàn thành )?([\d.,]+)\/([\d.,]+)/);
+  const mSo = daBao ? docDongSo(daBao.noi_dung) : null;
   const slTuan = mSo ? { tu: docSo(mSo[1]), mau: docSo(mSo[2]) } : null;
   const [tu, setTu] = useState(tienTo ? (slTuan && Number.isFinite(slTuan.tu) ? String(slTuan.tu) : '') : slCu ? String(slCu.tu) : '');
   const [mau, setMau] = useState(() => { const v = !quanTri && dg.tong && !mauDv ? dg.tong : (tienTo && slTuan && Number.isFinite(slTuan.mau) ? slTuan.mau : slCu?.mau) ?? dg.tong; return v ? String(v) : ''; });
   const [p, setP] = useState(n.phan_tram);
-  const [xongNv, setXongNv] = useState(false);
+  const [xongNv, setXongNv] = useState(dg.kieu === 'so_luong' && n.trang_thai === 'hoan_thanh');   // nhiệm vụ số lượng đã hoàn thành: giữ dấu tích khi sửa
   const [td3, setTd3] = useState<TienDo3>(() => tienDo3(x));
   const [dang, setDang] = useState(false);
   const [loi, setLoi] = useState<string | null>(null);
@@ -1458,12 +1463,14 @@ function CapNhatNhanh({ x, laChuTri, quanTri, luuDong, xong, moSan = false, huy,
   const ptMoi = kq ? kq.phanTram : p;
   // Gợi ý ghi nhận hoàn thành khi đạt chỉ tiêu / đủ số lượng / 100%
   const datMuc = kq ? kq.dat : ptMoi >= 100;
-  // Nhiệm vụ tỷ lệ: Đạt chỉ tiêu hoặc Đảm bảo (không đặt chỉ tiêu) -> tự đánh dấu "Ghi nhận hoàn thành" (vẫn bỏ chọn được)
-  const goiYXong = false;   // Tỷ lệ %: đạt vẫn nhập tiếp ở các kỳ sau, không tự ghi nhận hoàn thành
+  // Nhiệm vụ SỐ LƯỢNG đủ số yêu cầu -> tự đánh dấu "Ghi nhận hoàn thành" (vẫn bỏ chọn được).
+  // Nhiệm vụ tỷ lệ %: đạt vẫn nhập tiếp ở các kỳ sau, không tự ghi nhận hoàn thành
+  const goiYXong = dg.kieu === 'so_luong' && !!kq?.dat && laChuTri && !truoc && !chiLoi;
+  const xongSan = dg.kieu === 'so_luong' && n.trang_thai === 'hoan_thanh';
   useEffect(() => { if (goiYXong) setXongNv(true); }, [goiYXong]);
 
   if (!mo) return (
-    <button onClick={() => { setMo(true); setXongNv(goiYXong); }} className="flex min-h-11 items-center gap-2 rounded-xl border border-dashed border-vien-2 px-3 text-left text-[0.8125rem] text-mo hover:border-[#8E1B22] hover:text-[#8E1B22]">
+    <button onClick={() => { setMo(true); setXongNv(goiYXong || xongSan); }} className="flex min-h-11 items-center gap-2 rounded-xl border border-dashed border-vien-2 px-3 text-left text-[0.8125rem] text-mo hover:border-[#8E1B22] hover:text-[#8E1B22]">
       <Plus className="h-4 w-4" /><span className="flex-1">{dg.kieu === 'ky' ? 'Báo cáo kết quả kỳ này…' : dg.kieu === 'tien_do' ? 'Cập nhật kết quả, tiến độ…' : 'Cập nhật số liệu kết quả…'}</span>
       {x.d.so_lieu && dg.kieu !== 'tien_do' && <span className="mono text-xs">{soVN(x.d.so_lieu.tu)}/{soVN(x.d.so_lieu.mau)}</span>}
     </button>
@@ -1473,8 +1480,12 @@ function CapNhatNhanh({ x, laChuTri, quanTri, luuDong, xong, moSan = false, huy,
     const dongSo = kq ? (dg.kieu === 'ty_le'
       ? `Kết quả: ${soVN(soTu)}/${soVN(soMau)} (${soVN(kq.tyLe, 2)}%)${dg.chi_tieu ? ` — ${kq.dat ? 'đạt' : 'chưa đạt'} chỉ tiêu ${soVN(dg.chi_tieu, 2)}%` : ''}.`
       : `Kết quả: hoàn thành ${soVN(soTu)}/${soVN(soMau)}.`) : '';
-    const nd = [dongSo, dg.kieu === 'tien_do' && laChuTri && td3 === 'chua' ? DAU_CHUA_HT : '', noiDung.trim()].filter(Boolean).join(tienTo ? ' ' : '\n');
-    if ((dg.kieu === 'ty_le' || dg.kieu === 'so_luong') && !kq) { setLoi('Nhiệm vụ có số liệu: nhập số đạt và tổng số để làm minh chứng — hệ thống tự tính tỷ lệ.'); return; }
+    const loiVan = lamSachLoiVan(noiDung);   // lời văn không được giả dòng số liệu / dấu tiến độ
+    // Chỉ sửa lời: giữ nguyên dòng số liệu và dấu "Tiến độ: chưa hoàn thành." của báo cáo cũ
+    const dauGoc = chiLoi && daBao ? (boTienTo(daBao.noi_dung).match(/^(?:Kết quả:.*?\.(?:\s+|$))?(?:Tiến độ: chưa hoàn thành\.(?:\s+|$))?/)?.[0] ?? '').trim() : '';
+    const nd = chiLoi ? [dauGoc, loiVan].filter(Boolean).join(' ')
+      : [dongSo, dg.kieu === 'tien_do' && laChuTri && td3 === 'chua' ? DAU_CHUA_HT : '', loiVan].filter(Boolean).join(tienTo ? ' ' : '\n');
+    if (!chiLoi && (dg.kieu === 'ty_le' || dg.kieu === 'so_luong') && !kq) { setLoi('Nhiệm vụ có số liệu: nhập số đạt và tổng số để làm minh chứng — hệ thống tự tính tỷ lệ.'); return; }
     if (!nd) { setLoi('Nhập kết quả đã thực hiện'); return; }
     setDang(true); setLoi(null);
     const xongThat = dg.kieu === 'tien_do' && laChuTri ? td3 === 'xong' : xongNv;   // Tiến độ: theo nút Đã hoàn thành
@@ -1482,15 +1493,15 @@ function CapNhatNhanh({ x, laChuTri, quanTri, luuDong, xong, moSan = false, huy,
     const ptGhi = xongThat && dg.kieu !== 'ky' ? 100 : ptMoi;
     const { error } = await supabase.from('nhiem_vu_cap_nhat').insert({
       nhiem_vu_id: n.id, noi_dung: tienTo ? `${tienTo} ${nd}` : nd,
-      phan_tram: !truoc && laChuTri && dg.kieu !== 'ky' && ptGhi !== n.phan_tram ? ptGhi : null, trang_thai_moi: !truoc && laChuTri && tt !== n.trang_thai ? tt : null,   // chuẩn bị trước cho tuần sau: chỉ lưu nội dung, chưa đổi tiến độ / tình trạng
+      phan_tram: !chiLoi && !truoc && laChuTri && dg.kieu !== 'ky' && ptGhi !== n.phan_tram ? ptGhi : null, trang_thai_moi: !chiLoi && !truoc && laChuTri && tt !== n.trang_thai ? tt : null,   // chuẩn bị trước cho tuần sau: chỉ lưu nội dung, chưa đổi tiến độ / tình trạng
     });
-    if (!error && !truoc && dg.kieu === 'ky' && xongNv) {
+    if (!error && !chiLoi && !truoc && dg.kieu === 'ky' && xongNv) {
       const r = await supabase.rpc('nhiem_vu_xac_nhan_ky', { p_nv: n.id, p_xong: true, p_ghi_chu: noiDung.trim() || null, p_ma_ky: null });
       if (r.error) { setDang(false); setLoi(loiDe(r.error)); return; }
     }
     setDang(false);
     if (error) { setLoi(loiDe(error)); return; }
-    if (kq && quanTri && !truoc) luuDong({ so_lieu: { tu: soTu, mau: soMau, luc: new Date().toISOString() }, ...(x.d.danh_gia ? {} : { danh_gia: dg }) });
+    if (kq && quanTri && !truoc && !chiLoi) luuDong({ so_lieu: { tu: soTu, mau: soMau, luc: new Date().toISOString() }, ...(x.d.danh_gia ? {} : { danh_gia: dg }) });
     setMo(false); setNoiDung(''); xong();
   };
   const khoaMau = !quanTri && !!dg.tong && !mauDv;   // tổng số do Thường trực đặt -> đơn vị không sửa (trừ nhiệm vụ có mẫu số biến động)
@@ -1512,7 +1523,7 @@ function CapNhatNhanh({ x, laChuTri, quanTri, luuDong, xong, moSan = false, huy,
   );
   return (
     <div className={cx('flex flex-col gap-2.5', !moSan && 'rounded-xl border border-vien bg-nen-2 p-3')}>
-      {!quanTri ? <div className="flex items-center gap-2 text-[11px] text-mo-2">Đánh giá theo <b className="text-den">{TEN_DG[dg.kieu]}</b>{tienTo && <span className="ml-auto rounded bg-[#EDE9FE] px-1.5 py-0.5 font-semibold text-[#6D28D9]">{tienTo.replace(':', '')}</span>}</div> : <div className="flex items-center gap-2">
+      {chiLoi ? <div className="text-[11px] leading-snug text-[#6D28D9]">Nhiệm vụ không thuộc diện báo cáo tuần: chỉ sửa lời văn kết quả{tienTo ? ` (${tienTo.replace(':', '')})` : ''}; tiến độ, tình trạng và số liệu giữ nguyên.</div> : !quanTri ? <div className="flex items-center gap-2 text-[11px] text-mo-2">Đánh giá theo <b className="text-den">{TEN_DG[dg.kieu]}</b>{tienTo && <span className="ml-auto rounded bg-[#EDE9FE] px-1.5 py-0.5 font-semibold text-[#6D28D9]">{tienTo.replace(':', '')}</span>}</div> : <div className="flex items-center gap-2">
         <span className="text-[11px] font-semibold text-mo-2">Đánh giá theo</span>
         <div role="group" className="flex flex-1 gap-0.5 rounded-lg bg-white p-0.5">
           {(['ty_le', 'so_luong', 'tien_do', 'ky'] as KieuDG[]).filter((k) => k !== 'ky' || n.dinh_ky).map((k) => (
@@ -1524,11 +1535,11 @@ function CapNhatNhanh({ x, laChuTri, quanTri, luuDong, xong, moSan = false, huy,
 
       {daBao && <div className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-lg bg-[#F0FDF4] px-2.5 py-1.5 text-[0.75rem] text-[#166534]">
         <span className="min-w-0 flex-1">✓ Đã báo cáo {ngayGioDu(daBao.luc)}{daBao.boi_ten ? ` · ${daBao.boi_ten}` : ''} — sửa rồi bấm <b>Gửi lại</b> để thay nội dung.</span>
-        {laChuTri && <button type="button" disabled={dangRut} onClick={() => void rut()} className="shrink-0 rounded-md px-1.5 py-0.5 font-semibold text-nguy hover:bg-white disabled:opacity-50">{dangRut ? 'Đang rút…' : 'Rút — chưa báo cáo'}</button>}
+        {laChuTri && !chiLoi && <button type="button" disabled={dangRut} onClick={() => void rut()} className="shrink-0 rounded-md px-1.5 py-0.5 font-semibold text-nguy hover:bg-white disabled:opacity-50">{dangRut ? 'Đang rút…' : 'Rút — chưa báo cáo'}</button>}
       </div>}
 
-      {dg.kieu !== 'ky' && (dg.kieu !== 'tien_do' || laChuTri) && <span className="-mb-1 text-[11px] font-bold text-[#8E1B22]">① {dg.kieu === 'tien_do' ? 'Tiến độ' : 'Số liệu'} <span className="font-normal text-mo">→ cột Tiến độ{dg.kieu === 'ty_le' ? ', Tình trạng (tự tính tỷ lệ)' : ''}</span></span>}
-      {dg.kieu === 'ty_le' && <>
+      {!chiLoi && dg.kieu !== 'ky' && (dg.kieu !== 'tien_do' || laChuTri) && <span className="-mb-1 text-[11px] font-bold text-[#8E1B22]">① {dg.kieu === 'tien_do' ? 'Tiến độ' : 'Số liệu'} <span className="font-normal text-mo">→ cột Tiến độ{dg.kieu === 'ty_le' ? ', Tình trạng (tự tính tỷ lệ)' : ''}</span></span>}
+      {!chiLoi && dg.kieu === 'ty_le' && <>
         <div className="flex items-end gap-2">
           {oSo('Đạt', tu, setTu, 'vd: 34.605')}<span className="pb-2.5 text-mo">/</span>{oSo(nhanMau('Tổng số'), mau, setMau, 'vd: 37.070', khoaMau)}
           <label className="flex w-[74px] shrink-0 flex-col gap-1"><span className="text-[11px] font-semibold text-mo-2">Chỉ tiêu</span>
@@ -1543,16 +1554,16 @@ function CapNhatNhanh({ x, laChuTri, quanTri, luuDong, xong, moSan = false, huy,
         </div>}
       </>}
 
-      {dg.kieu === 'so_luong' && <>
+      {!chiLoi && dg.kieu === 'so_luong' && <>
         <div className="flex items-end gap-2">{oSo('Đã hoàn thành', tu, setTu, '0')}<span className="pb-2.5 text-mo">/</span>{oSo(nhanMau('Yêu cầu'), mau, setMau, 'số lượng', khoaMau)}</div>
         {kq && <div className="flex items-center gap-2 text-[0.8125rem]">
           <div className="h-1.5 flex-1 rounded-full bg-white"><div className="h-1.5 rounded-full bg-[#16A34A]" style={{ width: `${kq.phanTram}%` }} /></div>
           <span className="mono text-xs font-bold">{kq.phanTram}%</span></div>}
       </>}
 
-      {ghiChuMau}{chonMauDv}
+      {!chiLoi && ghiChuMau}{!chiLoi && chonMauDv}
 
-      {dg.kieu === 'tien_do' && laChuTri && (
+      {!chiLoi && dg.kieu === 'tien_do' && laChuTri && (
         <div role="group" aria-label="Tiến độ" className="flex items-center gap-1">
           {(['dang', 'xong', 'chua'] as TienDo3[]).map((k) => (
             <button key={k} type="button" aria-pressed={td3 === k} onClick={() => { setTd3(k); setXongNv(k === 'xong'); setP(k === 'xong' ? 100 : n.phan_tram === 100 ? 50 : n.phan_tram); }}
@@ -1564,11 +1575,11 @@ function CapNhatNhanh({ x, laChuTri, quanTri, luuDong, xong, moSan = false, huy,
 
       {dg.kieu === 'ky' && <span className="text-[0.8125rem] text-mo-2">Kỳ {tenKyNv(n.ky_ma)}{n.ky_xong ? ' — đã xác nhận hoàn thành.' : n.ky_han ? ` · hạn ${ngayNgan(n.ky_han)}` : ''}</span>}
 
-      <span className="-mb-1 text-[11px] font-bold text-[#8E1B22]">{dg.kieu === 'ky' ? '' : '② '}Nội dung kết quả <span className="font-normal text-mo">→ cột Kết quả thực hiện</span></span>
+      <span className="-mb-1 text-[11px] font-bold text-[#8E1B22]">{dg.kieu === 'ky' || chiLoi ? '' : '② '}Nội dung kết quả <span className="font-normal text-mo">→ cột Kết quả thực hiện</span></span>
       <textarea className={cx(lopO, 'min-h-16 bg-white py-2 text-[0.8125rem]')} placeholder={dg.kieu === 'tien_do' ? 'Kết quả đã thực hiện, vướng mắc' : 'Việc đã làm, vướng mắc — không ghi lại số liệu đã nhập ở trên'}
         value={noiDung} onChange={(e) => setNoiDung(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) void gui(); if (e.key === 'Escape') setMo(false); }} />
 
-      {!truoc && laChuTri && dg.kieu !== 'tien_do' && dg.kieu !== 'ty_le' && !(dg.kieu === 'ky' && n.ky_xong) && (
+      {!chiLoi && !truoc && laChuTri && dg.kieu !== 'tien_do' && dg.kieu !== 'ty_le' && !(dg.kieu === 'ky' && n.ky_xong) && (
         <label className={cx('flex items-center gap-2 text-[0.8125rem]', datMuc && !xongNv && 'text-[#166534]')}>
           <input type="checkbox" className="h-4 w-4 accent-[#16A34A]" checked={xongNv} onChange={(e) => setXongNv(e.target.checked)} />
           {dg.kieu === 'ky' ? `Xác nhận hoàn thành kỳ ${tenKyNv(n.ky_ma)}` : 'Ghi nhận hoàn thành nhiệm vụ'}

@@ -1,7 +1,7 @@
 // Danh mục nhiệm vụ dạng bảng A4: cấu hình bảng (lưu ở cau_hinh, khoá 'danh_muc_a4'),
 // tính tình trạng quá hạn / sắp đến hạn, tỉ lệ theo đơn vị, đọc bảng danh mục từ tệp Word (.docx).
 import { khongDau, NHOM_NV, type NhiemVu } from './nhiemVu';
-import { khoaTuanHienTai, laBaoCaoTuanSau } from './baoCaoTuan';
+import { docDongSo, khoaTuanHienTai, laBaoCaoTuanSau } from './baoCaoTuan';
 import { homNayVN } from './dinhDang';
 
 export const KHOA_CAU_HINH = 'danh_muc_a4';
@@ -99,8 +99,8 @@ export function tinhTrang(n: NhiemVu, canhBao: number, xongLuc?: string | null, 
 export type CapNhatTT = { noi_dung: string; luc: string; trang_thai_moi?: string | null; phan_tram?: number | null };
 // Số liệu kết quả mới nhất: lưu ở bảng hoặc đọc từ lần cập nhật gần nhất ("Kết quả: 34.605/37.070 …"); cn xếp mới nhất trước
 export function soLieuMoiNhat(cn: CapNhatTT[], d: DongA4): { tu: number; mau: number } | null {
-  const c = cn.find((y) => /Kết quả: (?:hoàn thành )?[\d.,]+\/[\d.,]+/.test(y.noi_dung));
-  const m = c?.noi_dung.match(/Kết quả: (?:hoàn thành )?([\d.,]+)\/([\d.,]+)/);
+  const c = cn.find((y) => docDongSo(y.noi_dung));
+  const m = c ? docDongSo(c.noi_dung) : null;
   const tuCn = m ? { tu: docSo(m[1]), mau: docSo(m[2]), luc: c!.luc } : null;
   const a = d.so_lieu;
   if (a && (!tuCn || a.luc >= tuCn.luc)) return a;
@@ -154,7 +154,8 @@ export function tinhTrangTatCa(nv0: NhiemVu[], cn0: Map<string, CapNhatTT[]>, ch
     if (x.con.length || x.d.tt_tay) continue;
     const dg = x.d.danh_gia ?? goiYDanhGia(x.n); if (dg.kieu !== 'ty_le') continue;
     const t = tyLeNhiemVu(x.n, x.cn, x.d);
-    if (t && (!t.chiTieu || t.dat)) x.tt = { loai: 'xong', nhan: t.chiTieu ? 'Đạt' : 'Đảm bảo' };
+    // Không đặt chỉ tiêu: "Đảm bảo" chỉ khi đã có kết quả (số đạt > 0); 0/N chưa phải hoàn thành
+    if (t && (t.chiTieu ? t.dat : t.tu > 0)) x.tt = { loai: 'xong', nhan: t.chiTieu ? 'Đạt' : 'Đảm bảo' };
     // Số liệu kỳ mới chưa đạt: không còn coi là hoàn thành (nhiệm vụ cũ đã bị ghi nhận hoàn thành khi từng đạt)
     else if (t && x.n.trang_thai === 'hoan_thanh') x.tt = tinhTrang({ ...x.n, trang_thai: 'dang_thuc_hien' }, ch.canh_bao_ngay, null, hom);
   }
