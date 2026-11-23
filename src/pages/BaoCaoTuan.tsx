@@ -1,8 +1,8 @@
 // Báo cáo tuần: đơn vị chủ trì nhập kết quả ngay trên bảng A4 nhiệm vụ (cột "Kết quả thực hiện");
 // trang này để Cơ quan Thường trực, Lãnh đạo BCĐ xem tình hình gửi theo tuần, nhắc đơn vị chưa gửi, nhập thay trên bảng A4.
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { Bell, CalendarClock, Table2, ChevronDown, ChevronLeft, ChevronRight, PenLine, Settings2 } from 'lucide-react';
+import { Bell, CalendarClock, Table2, ChevronDown, ChevronLeft, ChevronRight, Download, PenLine, Settings2 } from 'lucide-react';
 import { loiDe, supabase } from '../lib/supabase';
 import { kq, useBayGio, useDuLieu } from '../lib/useDuLieu';
 import { laAdmin, laQuanTri, useAuth } from '../lib/auth';
@@ -10,7 +10,7 @@ import { ngayGioDu } from '../lib/dinhDang';
 import { COT_NV, type NhiemVu, type TrangThaiNv } from '../lib/nhiemVu';
 import { ghepCauHinh, KHOA_CAU_HINH } from '../lib/danhMucA4';
 import {
-  baoCaoHieuLuc, BCT_MAC_DINH, boTienTo, chuTre, gioHan, KHOA_BCT, muonMs, NHAN_TT_TUAN, TEN_THU, tinhTrangTuan, tuanCua, type CapNhatTuan, type CauHinhBCT, type Tuan,
+  baoCaoHieuLuc, BCT_MAC_DINH, boTienTo, chuTre, gioHan, KHOA_BCT, muonMs, NHAN_TT_TUAN, TEN_THU, tinhTrangTuan, tuanCua, type CapNhatTuan, type CauHinhBCT, type TinhTrangTuan, type Tuan,
 } from '../lib/baoCaoTuan';
 import TheoDoiNhieuTuan from '../components/TheoDoiNhieuTuan';
 import { daQuaHan, gomCapNhat, viecCuaTuan } from '../lib/chotTuan';
@@ -94,10 +94,26 @@ const conLaiChu = (han: Date) => {
 };
 
 // ---------- Bảng theo dõi của Thường trực / Lãnh đạo
+// Bố cục: (1) dải số liệu tổng quan (bấm để lọc) → (2) lọc theo khối + tình trạng + tìm đơn vị → (3) bảng nhóm theo khối, mỗi khối có thống kê riêng,
+// đơn vị chưa gửi / quá hạn xếp lên đầu mỗi khối; bấm dòng để xem từng nhiệm vụ.
+const KHOI: [string, string][] = [['cong_an', 'Công an phường'], ['truong_hoc', 'Trường công lập'], ['phong_ban', 'Phòng, ban, đoàn thể'], ['lanh_dao', 'Lãnh đạo BCĐ']];
+const khoiDv = (loai: string | null) => loai === 'cong_an' || loai === 'co_quan_thuong_truc' ? 'cong_an' : loai === 'truong_hoc' ? 'truong_hoc' : loai === 'lanh_dao_bcd' ? 'lanh_dao' : 'phong_ban';
+// Thứ tự ưu tiên hiển thị: việc cần xử lý lên trước
+const THU_TU_TT: Record<TinhTrangTuan, number> = { qua_han: 0, chua: 1, thieu: 2, tre: 3, du: 4, khong_co: 5 };
+type LocTT = 'tat_ca' | 'chua_du' | 'du' | 'tre';
+const LOC_TT: [LocTT, string][] = [['tat_ca', 'Tất cả'], ['chua_du', 'Chưa gửi đủ'], ['du', 'Đã gửi đủ'], ['tre', 'Nộp muộn']];
+const phanTramTuan = (a: number, b: number) => (b ? Math.round((a / b) * 100) : 0);
+
+type DongDv = { d: DonVi; ds: Viec[]; bao: Viec[]; cuoi: string | null; muon: number; tt: TinhTrangTuan };
+
 function BangTuan({ tuan, viec, dv, quanTri, daNhac }: { tuan: Tuan; viec: Viec[]; dv: DonVi[]; quanTri: boolean; daNhac: (m: string) => void }) {
-  const [mo, setMo] = useState<string | null>(null);
+  const [mo, setMo] = useState<Set<string>>(new Set());
   const [nhac, setNhac] = useState<DonVi[] | null>(null);
-  const dong = dv.map((d) => {
+  const [khoi, setKhoi] = useState('');
+  const [locTT, setLocTT] = useState<LocTT>('tat_ca');
+  const [tim, setTim] = useState('');
+
+  const dong: DongDv[] = useMemo(() => dv.map((d) => {
     const ds = viec.filter((x) => x.n.chu_tri_don_vi_id === d.id);
     const bao = ds.filter((x) => x.tuan.length);
     // Trễ tính theo lần gửi ĐẦU TIÊN của từng nhiệm vụ: sửa lại sau hạn không bị tính trễ
@@ -105,57 +121,156 @@ function BangTuan({ tuan, viec, dv, quanTri, daNhac }: { tuan: Tuan; viec: Viec[
     const cuoi = bao.flatMap((x) => x.tuan).sort((a, b) => b.luc.localeCompare(a.luc))[0]?.luc ?? null;
     return { d, ds, bao, cuoi, muon, tt: tinhTrangTuan(ds.length, bao.length, muon > 0, tuan) };
   // Hiện ĐỦ mọi đơn vị phải báo cáo (kể cả đơn vị tuần này chưa có nhiệm vụ → "Không có nhiệm vụ"); đơn vị không bắt buộc báo cáo chỉ hiện khi có nhiệm vụ
-  }).filter((x) => x.ds.length || (x.d.phai_bao_cao && x.d.ma !== MA_NHOM));
+  }).filter((x) => x.ds.length || (x.d.phai_bao_cao && x.d.ma !== MA_NHOM)), [dv, viec, tuan]);
+
+  // Số liệu tổng quan (toàn bộ, không phụ thuộc bộ lọc)
   const coViec = dong.filter((x) => x.ds.length);
+  const nvTong = coViec.reduce((s, x) => s + x.ds.length, 0), nvBao = coViec.reduce((s, x) => s + x.bao.length, 0);
+  const duDv = coViec.filter((x) => x.tt === 'du' || x.tt === 'tre');
   const chuaDu = dong.filter((x) => ['chua', 'qua_han', 'thieu'].includes(x.tt));
-  const du = dong.filter((x) => x.tt === 'du' || x.tt === 'tre').length;
+  const quaHan = dong.filter((x) => x.tt === 'qua_han').length;
+  const nopMuon = coViec.filter((x) => x.muon > 0);
   const khongViec = dong.length - coViec.length;
+  const soKhoi = (k: string) => dong.filter((x) => khoiDv(x.d.loai) === k).length;
+
+  // Lọc + nhóm theo khối
+  const tk = tim.trim().toLowerCase();
+  const hien = dong.filter((x) => (!khoi || khoiDv(x.d.loai) === khoi)
+    && (locTT === 'tat_ca' ? true : locTT === 'chua_du' ? ['chua', 'qua_han', 'thieu'].includes(x.tt) : locTT === 'du' ? x.tt === 'du' || x.tt === 'tre' : x.muon > 0)
+    && (!tk || x.d.ten.toLowerCase().includes(tk) || (x.d.ma ?? '').toLowerCase().includes(tk)));
+  const nhom = KHOI.map(([k, ten]) => ({
+    k, ten, ds: hien.filter((x) => khoiDv(x.d.loai) === k).sort((a, b) => THU_TU_TT[a.tt] - THU_TU_TT[b.tt] || (a.d.thu_tu ?? 0) - (b.d.thu_tu ?? 0)),
+    tong: dong.filter((x) => khoiDv(x.d.loai) === k),
+  })).filter((g) => g.ds.length);
+
+  const batTatCa = () => setMo(mo.size ? new Set() : new Set(hien.filter((x) => x.ds.length).map((x) => x.d.id)));
+  const doi = (id: string) => setMo((c) => { const n = new Set(c); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+
+  const xuat = async () => {
+    const XLSX = await import('xlsx');
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(hien.map((x) => ({
+      'Khối': KHOI.find(([k]) => k === khoiDv(x.d.loai))?.[1] ?? '', 'Đơn vị': x.d.ten, 'Nhiệm vụ phải báo cáo': x.ds.length, 'Đã báo cáo': x.bao.length,
+      'Tỷ lệ (%)': x.ds.length ? phanTramTuan(x.bao.length, x.ds.length) : '', 'Tình trạng': NHAN_TT_TUAN[x.tt][0], 'Nộp muộn': x.muon > 0 ? chuTre(x.muon) : '', 'Gửi gần nhất': x.cuoi ? ngayGioDu(x.cuoi) : '',
+    }))), 'Theo đơn vị');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(hien.flatMap((x) => x.ds.map((v) => ({
+      'Đơn vị': x.d.ten, 'Mã': v.n.ma ?? '', 'Nhiệm vụ': v.n.ten, 'Tình trạng': v.tuan.length ? (muonMs(v.tuan, tuan.han) > 0 ? `Đã báo cáo, muộn ${chuTre(muonMs(v.tuan, tuan.han))}` : 'Đã báo cáo') : 'Chưa báo cáo',
+      'Nội dung': v.tuan.length ? boTienTo(v.tuan[0].noi_dung) : '',
+    })))), 'Theo nhiệm vụ');
+    XLSX.writeFile(wb, `bao-cao-tuan-${tuan.so}-${tuan.nam}.xlsx`);
+  };
+
+  // Ô số liệu tổng quan: bấm để lọc
+  const the = (nhan: string, giaTri: ReactNode, phu: ReactNode, mau: string, l?: LocTT) => (
+    <button type="button" disabled={!l} onClick={() => l && setLocTT(locTT === l ? 'tat_ca' : l)} aria-pressed={l ? locTT === l : undefined}
+      className={cx('flex min-w-0 flex-col items-start gap-0.5 rounded-2xl border bg-white px-3.5 py-3 text-left', l ? 'hover:bg-nen-2' : 'cursor-default', l && locTT === l ? 'border-[#6A0F14] ring-1 ring-[#6A0F14]' : 'border-vien')}>
+      <span className="text-[0.75rem] text-mo">{nhan}</span>
+      <span className={cx('mono text-[1.5rem] font-bold leading-tight', mau)}>{giaTri}</span>
+      <span className="text-[11px] leading-snug text-mo">{phu}</span>
+    </button>
+  );
+
+  if (dong.length === 0) return <Rong>Chưa có nhiệm vụ đã duyệt giao nào cần báo cáo tuần. Duyệt giao nhiệm vụ ở trang Nhiệm vụ BCĐ.</Rong>;
   return (
     <>
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-[0.875rem]"><b className="mono">{du}</b>/{coViec.length} đơn vị đã gửi đủ · <b className="mono">{viec.filter((x) => x.tuan.length).length}</b>/{viec.length} nhiệm vụ có báo cáo{khongViec > 0 && <> · {khongViec} đơn vị chưa có nhiệm vụ tuần này</>}</span>
-        <span className="flex-1" />
-        {quanTri && chuaDu.length > 0 && <Nut icon={<Bell className="h-4 w-4" />} onClick={() => setNhac(chuaDu.map((x) => x.d))}>Nhắc {chuaDu.length} đơn vị chưa gửi đủ</Nut>}
+      {/* (1) Dải số liệu tổng quan */}
+      <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+        {the('Đơn vị đã gửi đủ', <>{duDv.length}<span className="text-[1rem] font-semibold text-mo">/{coViec.length}</span></>,
+          <><span className="block h-1.5 w-full rounded-full bg-nen-3"><span className="block h-1.5 rounded-full bg-[#16A34A]" style={{ width: `${phanTramTuan(duDv.length, coViec.length)}%` }} /></span>
+            {khongViec > 0 ? `${khongViec} đơn vị chưa có nhiệm vụ tuần này` : 'Đơn vị có nhiệm vụ phải báo cáo'}</>, 'text-[#166534]', 'du')}
+        {the('Nhiệm vụ đã báo cáo', <>{nvBao}<span className="text-[1rem] font-semibold text-mo">/{nvTong}</span></>,
+          <><span className="block h-1.5 w-full rounded-full bg-nen-3"><span className="block h-1.5 rounded-full bg-[#1E3A8A]" style={{ width: `${phanTramTuan(nvBao, nvTong)}%` }} /></span>{phanTramTuan(nvBao, nvTong)}% tổng nhiệm vụ phải báo cáo</>, 'text-xanh')}
+        {the('Chưa gửi đủ', chuaDu.length, quaHan ? <b className="text-nguy">{quaHan} đơn vị quá hạn chưa gửi</b> : Date.now() > tuan.han.getTime() ? 'Đã qua hạn' : 'Còn trong hạn', chuaDu.length ? (quaHan ? 'text-nguy' : 'text-cam') : 'text-den', 'chua_du')}
+        {the('Nộp muộn', nopMuon.length, nopMuon.length ? `Chậm nhất ${chuTre(Math.max(...nopMuon.map((x) => x.muon)))}` : 'Không đơn vị nào nộp muộn', nopMuon.length ? 'text-cam-dam' : 'text-den', 'tre')}
       </div>
-      {dong.length === 0 ? <Rong>Chưa có nhiệm vụ đã duyệt giao nào cần báo cáo tuần. Duyệt giao nhiệm vụ ở trang Nhiệm vụ BCĐ.</Rong> : (
-        <The className="overflow-hidden">
-          {dong.map(({ d, ds, bao, cuoi, tt, muon }) => {
-            const [nhan, chu, nen] = NHAN_TT_TUAN[tt];
-            return (
-              <div key={d.id} className="border-b border-[#F1EEE7] last:border-0">
-                <div className="grid grid-cols-[1fr_auto] items-center gap-x-3 gap-y-1.5 px-3 py-2.5 sm:flex sm:px-4 sm:py-3">
-                  <button onClick={() => setMo(mo === d.id ? null : d.id)} aria-expanded={mo === d.id} className="flex min-w-0 flex-1 items-center gap-2 text-left">
-                    <ChevronDown className={cx('h-4 w-4 shrink-0 text-mo transition', mo === d.id && 'rotate-180')} />
-                    <span className="min-w-0 text-[0.875rem] font-semibold leading-snug sm:truncate">{d.ten}</span>
-                  </button>
-                  <span className="justify-self-end rounded-md px-2 py-0.5 text-xs font-semibold sm:order-3" style={{ color: chu, background: nen }}>{nhan}{muon > 0 && ` · muộn ${chuTre(muon)}`}</span>
-                  <div className="col-span-2 flex items-center gap-2 pl-6 sm:order-2 sm:col-span-1 sm:pl-0">
-                    <span className="mono text-[0.8125rem]">{bao.length}/{ds.length}</span>
-                    <div className="h-1.5 w-full max-w-[80px] flex-1 rounded-full bg-nen-3 sm:w-20 sm:flex-none"><div className="h-1.5 rounded-full" style={{ width: `${ds.length ? (bao.length / ds.length) * 100 : 0}%`, background: chu }} /></div>
-                    <span className="text-[11px] text-mo sm:hidden">{cuoi ? ngayGioDu(cuoi) : ''}</span>
-                    {quanTri && <Link to={`/nhiem-vu?tab=chua_bct&dv=${d.id}`} className="ml-auto flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-[#8E1B22] hover:bg-do/5 sm:hidden"><PenLine className="h-3.5 w-3.5" />Nhập thay</Link>}
+
+      {/* (2) Lọc: khối · tình trạng · tìm đơn vị */}
+      <div className="flex flex-col gap-2 rounded-2xl border border-vien bg-white p-2">
+        <div role="tablist" aria-label="Khối đơn vị" className="flex gap-1 overflow-x-auto">
+          {[['', 'Tất cả'] as [string, string], ...KHOI.filter(([k]) => soKhoi(k) > 0)].map(([k, ten]) => (
+            <button key={k} role="tab" aria-selected={khoi === k} onClick={() => setKhoi(k)}
+              className={cx('h-9 shrink-0 whitespace-nowrap rounded-lg px-3 text-[0.8125rem] font-semibold', khoi === k ? 'bg-ink text-white' : 'text-mo-2 hover:bg-nen')}>
+              {ten} <span className={cx('mono text-[11px] font-normal', khoi === k ? 'text-white/80' : 'text-mo')}>{k ? soKhoi(k) : dong.length}</span></button>
+          ))}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <div role="group" aria-label="Tình trạng" className="flex gap-0.5 rounded-lg bg-nen p-0.5">
+            {LOC_TT.map(([k, ten]) => (
+              <button key={k} aria-pressed={locTT === k} onClick={() => setLocTT(k)} className={cx('h-8 whitespace-nowrap rounded-md px-2.5 text-[0.8125rem]', locTT === k ? 'bg-white font-semibold shadow-sm' : 'text-mo-2 hover:bg-white/60')}>{ten}</button>
+            ))}
+          </div>
+          <input type="search" value={tim} onChange={(e) => setTim(e.target.value)} placeholder="Tìm đơn vị…" aria-label="Tìm đơn vị"
+            className="h-9 min-w-[140px] flex-1 rounded-lg border border-vien-2 bg-nen-2 px-3 text-[0.8125rem] outline-none focus:border-xanh focus:bg-white sm:max-w-[240px] sm:flex-none" />
+          <span className="flex-1" />
+          <button type="button" onClick={batTatCa} className="h-9 rounded-lg px-3 text-[0.8125rem] font-semibold text-mo-2 hover:bg-nen">{mo.size ? 'Thu gọn' : 'Mở nhiệm vụ'}</button>
+          <Nut icon={<Download className="h-4 w-4" />} onClick={() => void xuat()} ngan="Excel">Xuất Excel</Nut>
+          {quanTri && chuaDu.length > 0 && <Nut kieu="chinh" icon={<Bell className="h-4 w-4" />} onClick={() => setNhac(chuaDu.map((x) => x.d))}>Nhắc {chuaDu.length} đơn vị</Nut>}
+        </div>
+      </div>
+
+      {/* (3) Bảng theo khối */}
+      {nhom.length === 0 ? <Rong>Không có đơn vị nào khớp bộ lọc.</Rong> : nhom.map((g) => {
+        const coV = g.tong.filter((x) => x.ds.length);
+        const nvT = coV.reduce((s, x) => s + x.ds.length, 0), nvB = coV.reduce((s, x) => s + x.bao.length, 0);
+        const duG = coV.filter((x) => x.tt === 'du' || x.tt === 'tre').length;
+        return (
+          <The key={g.k} className="overflow-hidden">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-b border-vien bg-nen-2 px-3 py-2.5 sm:px-4">
+              <h2 className="m-0 text-[0.8125rem] font-bold uppercase tracking-wide text-mo-2">{g.ten}</h2>
+              <span className="text-[0.8125rem] text-mo-2"><b className="mono">{duG}</b>/{coV.length} đơn vị đủ · <b className="mono">{nvB}</b>/{nvT} nhiệm vụ</span>
+              <div className="h-1.5 w-24 rounded-full bg-nen-3"><div className="h-1.5 rounded-full bg-[#16A34A]" style={{ width: `${phanTramTuan(nvB, nvT)}%` }} /></div>
+              <b className="mono text-[0.8125rem]">{phanTramTuan(nvB, nvT)}%</b>
+            </div>
+            <div className="hidden grid-cols-[minmax(0,1fr)_170px_150px_130px_84px] items-center gap-3 border-b border-[#F1EEE7] px-4 py-1.5 text-[11px] font-semibold text-mo sm:grid">
+              <span>ĐƠN VỊ</span><span>ĐÃ BÁO CÁO</span><span>TÌNH TRẠNG</span><span>GỬI GẦN NHẤT</span><span />
+            </div>
+            {g.ds.map(({ d, ds, bao, cuoi, tt, muon }) => {
+              const [nhan, chu, nen] = NHAN_TT_TUAN[tt];
+              const m = mo.has(d.id), tl = phanTramTuan(bao.length, ds.length);
+              return (
+                <div key={d.id} className={cx('border-b border-[#F1EEE7] last:border-0', tt === 'qua_han' && 'bg-[#FFF8F8]')}>
+                  <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-3 py-2.5 sm:grid-cols-[minmax(0,1fr)_170px_150px_130px_84px] sm:px-4">
+                    <button onClick={() => ds.length && doi(d.id)} aria-expanded={m} disabled={!ds.length} className="flex min-w-0 items-center gap-2 text-left disabled:cursor-default">
+                      <ChevronDown className={cx('h-4 w-4 shrink-0 text-mo transition', m && 'rotate-180', !ds.length && 'opacity-30')} />
+                      <span className="min-w-0 text-[0.875rem] font-semibold leading-snug">{d.ten}</span>
+                    </button>
+                    <span className="justify-self-end whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-semibold sm:order-3 sm:justify-self-start" style={{ color: chu, background: nen }}>{nhan}{muon > 0 && ` · muộn ${chuTre(muon)}`}</span>
+                    <div className="col-span-2 flex items-center gap-2 pl-6 sm:order-2 sm:col-span-1 sm:pl-0">
+                      {ds.length ? <>
+                        <span className="mono w-10 shrink-0 text-[0.8125rem]">{bao.length}/{ds.length}</span>
+                        <div className="h-1.5 max-w-[110px] flex-1 rounded-full bg-nen-3"><div className="h-1.5 rounded-full" style={{ width: `${tl}%`, background: chu }} /></div>
+                        <span className="mono w-9 text-right text-[11px] text-mo">{tl}%</span>
+                      </> : <span className="text-xs text-mo">—</span>}
+                      <span className="ml-auto text-[11px] text-mo sm:hidden">{cuoi ? ngayGioDu(cuoi) : ''}</span>
+                      {quanTri && ds.length > 0 && <Link to={`/nhiem-vu?tab=chua_bct&dv=${d.id}`} className="flex h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-[#8E1B22] hover:bg-do/5 sm:hidden"><PenLine className="h-3.5 w-3.5" />Nhập thay</Link>}
+                    </div>
+                    <span className="hidden text-xs text-mo sm:order-4 sm:block">{cuoi ? ngayGioDu(cuoi) : '—'}</span>
+                    {quanTri && ds.length > 0 ? <Link to={`/nhiem-vu?tab=chua_bct&dv=${d.id}`} title="Mở bảng A4 các nhiệm vụ của đơn vị để nhập thay báo cáo tuần"
+                      className="hidden h-8 items-center justify-end gap-1 rounded-lg px-2 text-xs font-semibold text-[#8E1B22] hover:bg-do/5 sm:order-5 sm:flex"><PenLine className="h-3.5 w-3.5" />Nhập thay</Link> : <span className="hidden sm:order-5 sm:block" />}
                   </div>
-                  <span className="hidden w-32 text-right text-xs text-mo sm:order-4 sm:block">{cuoi ? ngayGioDu(cuoi) : '—'}</span>
-                  {quanTri && <Link to={`/nhiem-vu?tab=chua_bct&dv=${d.id}`} title="Mở bảng A4 các nhiệm vụ của đơn vị để nhập thay báo cáo tuần"
-                    className="hidden h-8 items-center gap-1 rounded-lg px-2 text-xs font-semibold text-[#8E1B22] hover:bg-do/5 sm:order-5 sm:flex"><PenLine className="h-3.5 w-3.5" />Nhập thay</Link>}
+                  {m && ds.length > 0 && (
+                    <ul className="m-0 flex list-none flex-col gap-2 bg-nen-2 px-3 py-3 pl-8 sm:px-4 sm:pl-10">
+                      {[...ds].sort((a, b) => Number(!!a.tuan.length) - Number(!!b.tuan.length)).map((x) => {
+                        const tre = muonMs(x.tuan, tuan.han);
+                        return (
+                          <li key={x.n.id} className="flex flex-col text-[0.8125rem]">
+                            <span className="flex items-start gap-2"><span className={cx('mt-1.5 h-2 w-2 shrink-0 rounded-full', x.tuan.length ? (tre > 0 ? 'bg-[#F59E0B]' : 'bg-[#16A34A]') : 'bg-vien-2')} />
+                              <Link to={`/nhiem-vu/${x.n.id}`} className="font-semibold text-den hover:underline">{x.n.ma && <span className="mono mr-1 text-xs text-mo">{x.n.ma}</span>}{x.n.ten}</Link></span>
+                            <span className="pl-4 text-mo-2">{x.tuan.length
+                              ? <>{boTienTo(x.tuan[0].noi_dung)}{x.tuan.length > 1 ? ' (đã sửa)' : ''}<span className="block text-[11px] text-mo">{ngayGioDu(x.tuan[0].luc)}{x.tuan[0].boi_ten ? ` · ${x.tuan[0].boi_ten}` : ''}{tre > 0 && <b className="text-[#B45309]"> · nộp muộn {chuTre(tre)}</b>}</span></>
+                              : <i className="text-mo">Chưa báo cáo tuần này</i>}</span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
+                  {m && ds.length === 0 && <p className="m-0 bg-nen-2 px-3 py-3 pl-8 text-[0.8125rem] italic text-mo sm:px-4 sm:pl-10">Đơn vị chưa có nhiệm vụ nào phải báo cáo trong tuần này.</p>}
                 </div>
-                {mo === d.id && ds.length === 0 && <p className="m-0 bg-nen-2 px-3 py-3 pl-8 text-[0.8125rem] italic text-mo sm:px-4 sm:pl-10">Đơn vị chưa có nhiệm vụ nào phải báo cáo trong tuần này.</p>}
-                {mo === d.id && ds.length > 0 && (
-                  <ul className="m-0 flex list-none flex-col gap-1.5 bg-nen-2 px-3 py-3 pl-8 sm:px-4 sm:pl-10">
-                    {ds.map((x) => (
-                      <li key={x.n.id} className="flex flex-col text-[0.8125rem]">
-                        <span className="flex items-start gap-2"><span className={cx('mt-1.5 h-2 w-2 shrink-0 rounded-full', x.tuan.length ? 'bg-[#16A34A]' : 'bg-vien-2')} />
-                          <Link to={`/nhiem-vu/${x.n.id}`} className="font-semibold text-den hover:underline">{x.n.ma && <span className="mono mr-1 text-xs text-mo">{x.n.ma}</span>}{x.n.ten}</Link></span>
-                        <span className="pl-4 text-mo-2">{x.tuan.length ? `${boTienTo(x.tuan[0].noi_dung)}${x.tuan.length > 1 ? ' (đã sửa)' : ''}${muonMs(x.tuan, tuan.han) > 0 ? ` — nộp muộn ${chuTre(muonMs(x.tuan, tuan.han))}` : ''}` : <i className="text-mo">Chưa báo cáo tuần này</i>}</span>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            );
-          })}
-        </The>
-      )}
+              );
+            })}
+          </The>
+        );
+      })}
       {nhac && <HopNhacTuan tuan={tuan} ds={nhac} dong={() => setNhac(null)} xong={daNhac} />}
     </>
   );
