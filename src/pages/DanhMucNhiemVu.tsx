@@ -152,10 +152,10 @@ const THU_TU_TT: LoaiTT[] = ['qua_han', 'sap_han', 'dang', 'chua', 'dung', 'xong
 const chuaBaoTuan = (x: Dong) => (x.con.length ? x.con.some(chuaBaoTuan) : x.canBct && !x.tuanCn.length);
 const hangTT = (x: Dong) => {
   const h = ttHienThi(x);
-  // Đầu danh sách: Chưa triển khai, rồi chưa báo cáo tuần; sau đó theo mức độ như cũ
-  if (h.loai === 'chua') return -3;
-  if (chuaBaoTuan(x)) return -2;
-  return THU_TU_TT.indexOf(h.loai) - (h.loai === 'dang' ? (/nguy cơ/i.test(h.nhan) ? 1 : /chưa đạt/i.test(h.nhan) ? 0.5 : 0) : 0);
+  // Hạng chính theo TÌNH TRẠNG: Chưa triển khai đứng đầu, rồi Quá hạn / Không đạt, Chưa đạt, Có nguy cơ / Sắp đến hạn, Đang thực hiện, Tạm dừng, Hoàn thành.
+  // "Chưa báo cáo tuần" chỉ là hạng phụ (chưa báo cáo lên trước trong cùng tình trạng) — không được đè hạng chính, nếu không mọi việc chưa báo cáo bị xếp ngang nhau
+  const chinh = h.loai === 'chua' ? -3 : THU_TU_TT.indexOf(h.loai) - (h.loai === 'dang' ? (/nguy cơ/i.test(h.nhan) ? 1 : /chưa đạt/i.test(h.nhan) ? 0.5 : 0) : 0);
+  return chinh * 10 + (chuaBaoTuan(x) ? 0 : 1);
 };
 // Cách xem bảng: nhóm lại theo đơn vị chủ trì / lĩnh vực / loại đánh giá và sắp theo hạn, tình trạng (chỉ đổi cách xem và bản xuất, không đổi thứ tự danh mục)
 function sapXepXem(ds: Dong[], nhomGoc: NhomA4[], dv: DonVi[], nhomTheo: NhomTheo, tieuChi: TieuChiSap[]): { ds: Dong[]; nhom: NhomA4[] } {
