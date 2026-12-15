@@ -18,8 +18,9 @@ type GoiDuLieu = { chi_tieu: Ct[]; to_dan_pho: To[]; tinh: Tinh[]; van_dong?: TH
 const TONG_HOP = '__tong_hop';
 const BAN_DO = '__ban_do';
 
-export default function TheoDoiCongKhai() {
-  const { khoa = '' } = useParams();
+export default function TheoDoiCongKhai({ khoaMacDinh }: { khoaMacDinh?: string } = {}) {
+  const { khoa: kp } = useParams();
+  const khoa = kp ?? khoaMacDinh ?? '';
   const { data, loi, dangTai } = useDuLieu(async () => {
     const { data: d, error } = await supabase.rpc('ct_tdp_xem_cong_khai', { p_khoa: khoa });
     if (error) throw error;

@@ -406,7 +406,7 @@ function LienKetCongKhai() {
   };
   if (lk.loi) return <The className="p-4 text-sm text-mo">Chưa bật được liên kết theo dõi nhanh: {loiDe(lk.loi)}</The>;
   if (!lk.data) return null;
-  const url = `${window.location.origin}/xem/${lk.data.khoa}`;
+  const url = lk.data.khoa === 'da06' ? `${window.location.origin}/da06` : `${window.location.origin}/xem/${lk.data.khoa}`;
   return (
     <The className="flex flex-col gap-3 p-4">
       <div className="flex flex-wrap items-center gap-2">
