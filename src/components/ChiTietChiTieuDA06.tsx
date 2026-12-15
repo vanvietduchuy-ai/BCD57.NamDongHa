@@ -6,6 +6,7 @@ import { CheckCircle2, Flag, Hourglass, Target, TrendingUp } from 'lucide-react'
 import { ngay as nd } from '../lib/dinhDang';
 import { DemSo, mauKetQua, ranh3D, thanh3D, ptVN, soVN, tachGhiChu, tenNganTo, useBeRong, VongTyLe, type MauKQ } from './ChiTieuDA06';
 import { cx } from './ui';
+import BanDoTdp3D from './BanDoTdp3D';
 import type { DuLieuTH } from './TongHopDA06';
 
 const canThem = (mau: number, da: number, muc: number) => Math.max(0, Math.ceil(mau * muc - da));
@@ -16,6 +17,7 @@ export default function ChiTietChiTieuDA06({ du }: { du: DuLieuTH }) {
   const c = dsCt[0];
   const cacNgay = useMemo(() => [...new Set([...tinh.map((x) => x.ngay), ...vanDong.map((x) => x.ngay)])].sort(), [tinh, vanDong]);
   const [ngay, setNgay] = useState('');
+  const [xem, setXem] = useState<'ban_do' | 'bang'>('ban_do');
   useEffect(() => { setNgay(cacNgay[cacNgay.length - 1] ?? ''); }, [cacNgay]);
   if (!cacNgay.length) return <div className="rounded-2xl border border-vien bg-white p-6 text-center text-sm text-mo"><div className="text-base font-bold text-do">{c.ten}</div><div className="mt-1">Chỉ tiêu {ptVN(c.nguong * 100, 0)} · chưa có số liệu. Số liệu cập nhật khi cơ quan chủ trì nhập file kết quả hằng ngày.</div></div>;
   if (!ngay) return null;
@@ -147,9 +149,18 @@ export default function ChiTietChiTieuDA06({ du }: { du: DuLieuTH }) {
 
       {/* Biểu đồ 3: xếp hạng tổ theo báo cáo vận động + bảng chi tiết */}
       {coVd && <>
-        <div className="mt-1 flex flex-wrap items-baseline gap-x-2"><h3 className="m-0 text-[1rem] font-semibold text-den">Kết quả theo tổ dân phố</h3><span className="text-xs text-mo">Số tổ báo cáo đến ngày {nd(dVd!)}</span></div>
+        <div className="mt-1 flex flex-wrap items-baseline gap-x-2"><h3 className="m-0 text-[1rem] font-semibold text-den">Kết quả theo tổ dân phố</h3><span className="text-xs text-mo">Số tổ báo cáo đến ngày {nd(dVd!)}</span>
+          <div className="ml-auto inline-flex overflow-hidden rounded-md border border-vien-2 text-[0.8125rem]">
+            <button onClick={() => setXem('ban_do')} className={cx('px-3 py-1', xem === 'ban_do' ? 'bg-do text-white' : 'bg-white text-mo-2')}>Bản đồ</button>
+            <button onClick={() => setXem('bang')} className={cx('px-3 py-1', xem === 'bang' ? 'bg-do text-white' : 'bg-white text-mo-2')}>Bảng</button>
+          </div></div>
         {chuaBc.length > 0 && <div className="rounded-md border-l-[3px] border-nguy bg-white px-3 py-2 text-[0.8125rem] text-mo-2"><b className="text-nguy">{chuaBc.length}/{dsTo.length}</b> tổ chưa báo cáo đủ: {chuaBc.map((x) => x.ten).join(', ')}.</div>}
-        <section className="overflow-hidden rounded-xl border border-vien bg-white">
+        {xem === 'ban_do' && <section className="rounded-xl border border-vien bg-white p-3 sm:p-4">
+          <BanDoTdp3D muc={muc * 100} toiThieu={toiThieu != null ? toiThieu * 100 : null}
+            ds={dong.map((x) => ({ ma: x.to.ma, ten: x.ten, tl: x.tl, da: x.vd, phai: x.phai, thieu: x.thieu }))} />
+          {!coGiao && <div className="mt-1 text-[11px] text-mo">Số phải thực hiện của tổ đang tạm phân bổ theo số hộ (≈).</div>}
+        </section>}
+        {xem === 'bang' && <section className="overflow-hidden rounded-xl border border-vien bg-white">
           {/* Điện thoại: danh sách gọn */}
           <div className="divide-y divide-vien sm:hidden">
             {hang.map((x, i) => {
@@ -214,7 +225,7 @@ export default function ChiTietChiTieuDA06({ du }: { du: DuLieuTH }) {
             {!coGiao && ' Số phải thực hiện (≈) đang tạm phân bổ tổng số toàn phường theo số hộ, chờ cơ quan chủ trì giao số cho từng tổ ở mục Thiết lập.'}
             {!dVdT && ' Cột "Trong ngày" theo tổ tự tính khi có file của 2 ngày liên tiếp.'}
           </div>
-        </section>
+        </section>}
       </>}
     </div>
   );

@@ -194,3 +194,4 @@ td.so, th.so { font-variant-numeric: tabular-nums; }
   .thanh-kinh::after, .dau-sang, .so-sang, .hat-troi, .dai-luot { animation: none; }
   .ve-duong { stroke-dashoffset: 0; animation: none; }
 }
+.cot-mo { transform-origin: 50% 100%; animation: moc-cot 0.9s cubic-bezier(.34,1.3,.64,1) 0.4s backwards; }
