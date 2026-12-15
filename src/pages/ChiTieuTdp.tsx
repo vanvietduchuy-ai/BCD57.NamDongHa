@@ -1,15 +1,17 @@
-import { useEffect, useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, ArrowUpDown, CheckCircle2, Clock3, Download, FileSpreadsheet, History, Trophy, Upload, Users, LayoutGrid, Pencil, Plus, Save, Settings2, Trash2 } from 'lucide-react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { ArrowDown, ArrowUp, ArrowUpDown, CheckCircle2, Clock3, Download, FileSpreadsheet, History, Layers, Map as IconBanDo, Trophy, Upload, Users, LayoutGrid, Pencil, Plus, Save, Settings2, Trash2 } from 'lucide-react';
 import { laQuanTri, useAuth } from '../lib/auth';
 import { loiDe, supabase } from '../lib/supabase';
 import { kq, useDuLieu } from '../lib/useDuLieu';
 import { homNayVN, ngay as dinhNgay } from '../lib/dinhDang';
-import { docFileTongHop, xuatFileTongHop, type KetQuaDoc } from '../lib/fileChiTieuTdp';
+import { docFileKetQua, docFileTongHop, xuatFileTongHop, type KetQuaDoc, type KetQuaVanDong } from '../lib/fileChiTieuTdp';
 import { mucMau, VongTyLe } from '../components/ChiTieuDA06';
+import TongHopDA06, { type THGhi, type THSo, type THTinh, type THVd } from '../components/TongHopDA06';
+const BanDoTdp = lazy(() => import('../components/BanDoTdp'));
 import { Chip, cx, DangTai, HopLoi, HopThoai, lopO, Nut, O, The, TieuDeTrang } from '../components/ui';
 
 // ===== Kiểu dữ liệu =====
-type To = { ma: string; ten: string; so_ho: number; can_bo: string | null; thu_tu: number };
+type To = { ma: string; ten: string; so_ho: number; can_bo: string | null; thu_tu: number; vi_do?: number | null; kinh_do?: number | null };
 type ChiTieu = { ma: string; ten: string; chu_tri_id: string | null; nguong: number; mau_so_ho: boolean; thu_tu: number; hoat_dong: boolean };
 type DonVi = { id: string; ten: string };
 type SoLieu = { chi_tieu: string; ngay: string; to_dan_pho: string; mau_so: number; da_lam: number; ghi_chu: string | null; cap_nhat: string };
@@ -24,7 +26,7 @@ const nd = (d: string) => dinhNgay(d);
 async function taiNen() {
   const [ct, to, dv] = await Promise.all([
     supabase.from('ct_tdp_chi_tieu').select('*').order('thu_tu'),
-    supabase.from('ct_tdp_to_dan_pho').select('ma, ten, so_ho, can_bo, thu_tu').eq('hoat_dong', true).order('thu_tu'),
+    supabase.from('ct_tdp_to_dan_pho').select('*').eq('hoat_dong', true).order('thu_tu'),
     supabase.from('don_vi').select('id, ten').eq('hoat_dong', true).order('thu_tu'),
   ]);
   if (ct.error && /does not exist|schema cache/i.test(ct.error.message)) throw new Error('Chưa khởi tạo cơ sở dữ liệu cho mục này. Quản trị hệ thống chạy tệp supabase/chi-tieu-tdp.sql trong Supabase > SQL Editor.');
@@ -37,7 +39,7 @@ export default function ChiTieuTdp() {
   const { hoSo } = useAuth();
   const nen = useDuLieu(taiNen, []);
   const [maCt, setMaCt] = useState<string>('');
-  const [tab, setTab] = useState<'tong_quan' | 'lich_su' | 'nhap' | 'thiet_lap'>('tong_quan');
+  const [tab, setTab] = useState<'tong_hop' | 'tong_quan' | 'lich_su' | 'nhap' | 'thiet_lap'>('tong_hop');
   const [ngayChon, setNgayChon] = useState<string>('');
 
   const dsCt = (nen.data?.ct ?? []).filter((c) => c.hoat_dong || laQuanTri(hoSo));
@@ -53,6 +55,20 @@ export default function ChiTieuTdp() {
     return { so: kq(a) as SoLieu[], tinh: kq(b) as Tinh[] };
   }, [maCt]);
 
+  // Dữ liệu trang Tổng hợp (mọi chỉ tiêu)
+  const th = useDuLieu(async () => {
+    const [a, b, c, d] = await Promise.all([
+      supabase.from('ct_tdp_so_lieu').select('chi_tieu, ngay, to_dan_pho, mau_so, da_lam'),
+      supabase.from('ct_tdp_tinh').select('chi_tieu, ngay, mau_so, da_lam'),
+      supabase.from('ct_tdp_van_dong').select('chi_tieu, ngay, to_dan_pho, so_luong'),
+      supabase.from('ct_tdp_ghi_chu').select('ngay, to_dan_pho, ghi_chu'),
+    ]);
+    return { soLieu: kq(a) as THSo[], tinh: kq(b) as THTinh[], vanDong: (c.error ? [] : c.data) as THVd[], ghiChu: (d.error ? [] : d.data) as THGhi[] };
+  }, []);
+  const luuViTri = useCallback(async (ma: string, viDo: number, kinhDo: number) => {
+    const { error } = await supabase.rpc('luu_ct_tdp_to', { p: { ma, vi_do: viDo, kinh_do: kinhDo } });
+    if (error) throw new Error(loiDe(error));
+  }, []);
   const cacNgay = useMemo(() => [...new Set([...(sl.data?.so ?? []).map((x) => x.ngay), ...(sl.data?.tinh ?? []).map((x) => x.ngay)])].sort(), [sl.data]);
   useEffect(() => { setNgayChon(cacNgay[cacNgay.length - 1] ?? ''); }, [cacNgay]);
 
@@ -83,7 +99,8 @@ export default function ChiTieuTdp() {
   const { to: dsTo = [], dv = [] } = nen.data ?? {};
 
   const cacTab = [
-    { k: 'tong_quan' as const, ten: 'Tổng quan', icon: <LayoutGrid className="h-4 w-4" /> },
+    { k: 'tong_hop' as const, ten: 'Tổng hợp', icon: <Layers className="h-4 w-4" /> },
+    { k: 'tong_quan' as const, ten: 'Theo chỉ tiêu', icon: <LayoutGrid className="h-4 w-4" /> },
     { k: 'lich_su' as const, ten: 'Lịch sử kỳ', icon: <History className="h-4 w-4" /> },
     ...(duocNhap ? [{ k: 'nhap' as const, ten: 'Nhập số liệu', icon: <Pencil className="h-4 w-4" /> }] : []),
     ...(laQuanTri(hoSo) ? [{ k: 'thiet_lap' as const, ten: 'Thiết lập', icon: <Settings2 className="h-4 w-4" /> }] : []),
@@ -96,7 +113,7 @@ export default function ChiTieuTdp() {
         {coQuyenNhapFile && <Nut kieu="chinh" icon={<Upload className="h-4 w-4" />} onClick={() => setMoFile(true)}>Nhập từ file</Nut>}
       </>} />
       {moFile && <NhapFile dsCt={nen.data?.ct ?? []} dsTo={dsTo} quanTri={laQuanTri(hoSo)} nhapDuoc={nhapDuoc} taiMau={() => xuatMau(true)} dong={() => setMoFile(false)}
-        xong={async (d, ma) => { setMoFile(false); await nen.taiLai(); if (ma) setMaCt(ma); await sl.taiLai(); setNgayChon(d); setTab('tong_quan'); }} />}
+        xong={async (d, ma) => { setMoFile(false); await nen.taiLai(); await th.taiLai(); if (ma) { setMaCt(ma); await sl.taiLai(); setNgayChon(d); setTab('tong_quan'); } else setTab('tong_hop'); }} />}
       <div className="flex flex-wrap gap-2">
         {cacTab.map((t) => (
           <button key={t.k} onClick={() => setTab(t.k)}
@@ -106,7 +123,7 @@ export default function ChiTieuTdp() {
         ))}
       </div>
 
-      {tab !== 'thiet_lap' && (
+      {tab !== 'thiet_lap' && tab !== 'tong_hop' && (
         <The className="grid gap-3 p-4 sm:grid-cols-[2fr_1fr] lg:grid-cols-[2.2fr_1fr_1.4fr]">
           <O nhan="Chỉ tiêu theo dõi">
             <select className={lopO} value={maCt} onChange={(e) => setMaCt(e.target.value)}>
@@ -128,7 +145,10 @@ export default function ChiTieuTdp() {
         </The>
       )}
 
-      {sl.loi && <HopLoi loi={sl.loi} taiLai={sl.taiLai} />}
+      {tab === 'tong_hop' && (th.loi ? <HopLoi loi={th.loi} taiLai={th.taiLai} /> : !th.data ? <DangTai /> : (
+        <TongHopDA06 du={{ dsCt: dsCt.filter((c) => c.hoat_dong), dsTo, ...th.data }} suaBanDo={laQuanTri(hoSo)} luuViTri={luuViTri} />
+      ))}
+      {tab !== 'tong_hop' && sl.loi && <HopLoi loi={sl.loi} taiLai={sl.taiLai} />}
       {tab !== 'thiet_lap' && sl.dangTai && !sl.data && <DangTai />}
       {ct && sl.data && tab === 'tong_quan' && <TongQuanCt ct={ct} dsTo={dsTo} so={sl.data.so} tinh={sl.data.tinh} cacNgay={cacNgay} ngayChon={ngayChon} duocNhap={duocNhap} moNhap={() => setTab('nhap')} />}
       {ct && sl.data && tab === 'lich_su' && <LichSuCt ct={ct} so={sl.data.so} tinh={sl.data.tinh} cacNgay={cacNgay} duocNhap={duocNhap} xem={(d) => { setNgayChon(d); setTab('tong_quan'); }} sua={(d) => { setNgayChon(d); setTab('nhap'); }} taiLai={sl.taiLai} />}
@@ -162,6 +182,7 @@ const tong = (ds: Dong[]) => {
 function TongQuanCt({ ct, dsTo, so: dsSo, tinh, cacNgay, ngayChon, duocNhap, moNhap }: { ct: ChiTieu; dsTo: To[]; so: SoLieu[]; tinh: Tinh[]; cacNgay: string[]; ngayChon: string; duocNhap: boolean; moNhap: () => void }) {
   const [sx, setSx] = useState<{ cot: keyof Dong | 'chua'; tang: boolean }>({ cot: 'tl', tang: true });
   const [tim, setTim] = useState('');
+  const [cheDo, setCheDo] = useState<'o' | 'ban_do'>('o');
   if (!ngayChon) return (
     <The className="flex flex-col items-start gap-3 p-5 text-sm text-mo">
       Chỉ tiêu này chưa có số liệu.
@@ -283,13 +304,22 @@ function TongQuanCt({ ct, dsTo, so: dsSo, tinh, cacNgay, ngayChon, duocNhap, moN
       {/* Bức tranh 16 tổ dân phố */}
       <div className="flex flex-wrap items-end gap-2">
         <h2 className="m-0 flex-1 text-[0.8125rem] font-extrabold uppercase tracking-wide text-do">Bức tranh {dsTo.length} tổ dân phố</h2>
+        <div className="flex overflow-hidden rounded-xl border border-vien-2 bg-white text-[0.8125rem] font-semibold">
+          <button onClick={() => setCheDo('o')} className={cx('flex items-center gap-1 px-3 py-1.5', cheDo === 'o' ? 'bg-do text-white' : 'text-mo-2')}><LayoutGrid className="h-3.5 w-3.5" />Ô</button>
+          <button onClick={() => setCheDo('ban_do')} className={cx('flex items-center gap-1 px-3 py-1.5', cheDo === 'ban_do' ? 'bg-do text-white' : 'text-mo-2')}><IconBanDo className="h-3.5 w-3.5" />Bản đồ</button>
+        </div>
         <div className="flex flex-wrap gap-3 text-[11px] text-mo">
           <span><i className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-[#16A34A] align-middle" />Đạt {pt(nguong, 0)}</span>
           <span><i className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-[#D97706] align-middle" />Từ TB phường</span>
           <span><i className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-nguy align-middle" />Dưới TB phường</span>
         </div>
       </div>
-      <div className="xep-hang grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+      {cheDo === 'ban_do' && (
+        <Suspense fallback={<DangTai chu="Đang tải bản đồ…" />}>
+          <BanDoTdp diem={ds.map((x) => ({ ma: x.ma, ten: tenNgan(x.ten), viDo: x.vi_do ?? null, kinhDo: x.kinh_do ?? null, mau: x.coSo ? mucMau(x.tl, nguong, T.tl).hex : '#9CA3AF', nhan: x.coSo ? Math.round(x.tl) + '%' : '—', co: 40, chiTiet: `${tenNgan(x.ten)}\n${x.coSo ? `${so(x.lam)}/${so(x.mau)} (${pt(x.tl, 1)})` : 'Chưa có số liệu'}` }))} />
+        </Suspense>
+      )}
+      {cheDo === 'o' && <div className="xep-hang grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         {[...ds].sort((a, b) => a.thu_tu - b.thu_tu).map((x) => {
           const m = mucMau(x.tl, nguong, T.tl);
           return (
@@ -302,7 +332,7 @@ function TongQuanCt({ ct, dsTo, so: dsSo, tinh, cacNgay, ngayChon, duocNhap, moN
             </div>
           );
         })}
-      </div>
+      </div>}
 
       {xuHuong.length > 1 && <XuHuong ds={xuHuong} nguong={nguong} />}
 
@@ -655,11 +685,13 @@ function ThietLap({ dsCt, dsTo, dv, taiLai }: { dsCt: ChiTieu[]; dsTo: To[]; dv:
 
 // ===== Nhập hàng loạt từ file Excel theo mẫu tổng hợp =====
 const TEN_MAC_DINH: Record<string, string> = {
+  QTS: 'Cài đặt, đăng ký tài khoản QUANGTRI-S',
   BHYT: 'Tích hợp thẻ bảo hiểm y tế vào VNeID',
   ASXH: 'Tích hợp tài khoản thanh toán, tài khoản hưởng an sinh xã hội',
 };
 function NhapFile({ dsCt, dsTo, quanTri, nhapDuoc, taiMau, dong, xong }: { dsCt: ChiTieu[]; dsTo: To[]; quanTri: boolean; nhapDuoc: (c: ChiTieu | undefined) => boolean; taiMau: () => void; dong: () => void; xong: (ngay: string, ma: string | null) => Promise<void> }) {
   const [kqDoc, setKqDoc] = useState<KetQuaDoc | null>(null);
+  const [kqVd, setKqVd] = useState<KetQuaVanDong | null>(null);
   const [tenFile, setTenFile] = useState('');
   const [ngayN, setNgayN] = useState('');
   const [dang, setDang] = useState(false);
@@ -668,8 +700,12 @@ function NhapFile({ dsCt, dsTo, quanTri, nhapDuoc, taiMau, dong, xong }: { dsCt:
 
   const doc = async (f: File | undefined) => {
     if (!f) return;
-    setLoi(null); setKqDoc(null); setTenFile(f.name);
-    try { const r = await docFileTongHop(f, dsTo); setKqDoc(r); setNgayN(r.ngay ?? homNayVN()); }
+    setLoi(null); setKqDoc(null); setKqVd(null); setTenFile(f.name);
+    try {
+      const vd = await docFileKetQua(f, dsTo);
+      if (vd) { setKqVd(vd); setNgayN(vd.ngay ?? homNayVN()); return; }
+      const r = await docFileTongHop(f, dsTo); setKqDoc(r); setNgayN(r.ngay ?? homNayVN());
+    }
     catch (e) { setLoi(loiDe(e)); }
   };
   const ctCua = (ma: string) => dsCt.find((c) => c.ma === ma);
@@ -678,17 +714,36 @@ function NhapFile({ dsCt, dsTo, quanTri, nhapDuoc, taiMau, dong, xong }: { dsCt:
     if (!c) return quanTri ? { ok: true, nhan: 'Sẽ tạo chỉ tiêu mới' } : { ok: false, nhan: 'Chưa có chỉ tiêu này trên web' };
     return nhapDuoc(c) ? { ok: true, nhan: c.ten } : { ok: false, nhan: 'Không phải đơn vị chủ trì – bỏ qua' };
   };
+  const taoCtThieu = async (ma: string) => {
+    if (ctCua(ma)) return;
+    const { error } = await supabase.rpc('luu_ct_tdp_chi_tieu', { p: { ma, ten: TEN_MAC_DINH[ma] ?? `Tích hợp ${ma} vào VNeID`, chu_tri_id: '', nguong: ma === 'QTS' ? 0.6 : 1, mau_so_ho: false, thu_tu: dsCt.length + 1, hoat_dong: true } });
+    if (error) throw error;
+  };
+  const luuVd = async () => {
+    if (!kqVd || !ngayN) return;
+    setDang(true); setLoi(null);
+    try {
+      const ok = kqVd.cacCt.filter((m) => trangThai(m).ok);
+      for (const ma of ok) await taoCtThieu(ma);
+      const { error } = await supabase.rpc('luu_ct_tdp_tong_hop', {
+        p_ngay: ngayN,
+        p_van_dong: kqVd.dong.filter((d) => d.ma).flatMap((d) => ok.filter((ma) => d.theoCt[ma] != null).map((ma) => ({ chi_tieu: ma, to_dan_pho: d.ma, so_luong: d.theoCt[ma] }))),
+        p_he_thong: kqVd.heThong.filter((h) => ok.includes(h.ma)).map((h) => ({ chi_tieu: h.ma, mau_so: h.mau, da_lam: h.da })),
+        p_ghi_chu: kqVd.dong.filter((d) => d.ma && d.ghiChu).map((d) => ({ to_dan_pho: d.ma, ghi_chu: d.ghiChu })),
+      });
+      if (error) throw error;
+      await xong(ngayN, null);
+    } catch (e) { setLoi(loiDe(e)); } finally { setDang(false); }
+  };
   const luu = async () => {
+    if (kqVd) return luuVd();
     if (!kqDoc || !ngayN) return;
     setDang(true); setLoi(null);
     try {
       let maDau: string | null = null;
       for (const ma of kqDoc.cacCt) {
         if (!trangThai(ma).ok) continue;
-        if (!ctCua(ma)) {
-          const { error } = await supabase.rpc('luu_ct_tdp_chi_tieu', { p: { ma, ten: TEN_MAC_DINH[ma] ?? `Tích hợp ${ma} vào VNeID`, chu_tri_id: '', nguong: 1, mau_so_ho: false, thu_tu: dsCt.length + 1, hoat_dong: true } });
-          if (error) throw error;
-        }
+        await taoCtThieu(ma);
         const dongGui = kqDoc.dong.filter((d) => d.ma && d.theoCt[ma]).map((d) => {
           const v = d.theoCt[ma];
           return { to_dan_pho: d.ma, mau_so: d.tongNguoi ?? v.da + v.chua, da_lam: v.da, ghi_chu: '' };
@@ -700,11 +755,11 @@ function NhapFile({ dsCt, dsTo, quanTri, nhapDuoc, taiMau, dong, xong }: { dsCt:
       await xong(ngayN, maDau);
     } catch (e) { setLoi(loiDe(e)); } finally { setDang(false); }
   };
-  const coGhi = !!kqDoc && kqDoc.cacCt.some((m) => trangThai(m).ok);
+  const coGhi = (!!kqDoc && kqDoc.cacCt.some((m) => trangThai(m).ok)) || (!!kqVd && kqVd.cacCt.some((m) => trangThai(m).ok));
   return (
     <HopThoai mo dong={dong} tieuDe="Nhập số liệu hàng loạt từ file Excel" rong="max-w-4xl">
       <div className="flex flex-col gap-3 text-sm">
-        <div className="text-mo">Dùng file theo mẫu <b>Bảng tổng hợp 16 tổ dân phố</b> (trang "Tổng hợp", các cột "BHYT - Đã tích hợp", "ASXH - Chưa tích hợp"…). Web chỉ đọc số đếm ở trang Tổng hợp; danh sách từng người trong file <b>không</b> được tải lên.</div>
+        <div className="text-mo">Nhận 2 dạng file: <b>Bảng tổng hợp 16 tổ dân phố</b> (trang "Tổng hợp", cột "BHYT - Đã tích hợp"…) và <b>file Kết quả cộng dồn</b> (cột "Tích hợp TK ASXH", "Tích hợp BHYT", "Cài đặt QUANGTRI-S", ghi chú và số toàn phường). Web chỉ đọc số đếm; danh sách từng người trong file <b>không</b> được tải lên.</div>
         <label onDragOver={(e) => { e.preventDefault(); setKeo(true); }} onDragLeave={() => setKeo(false)} onDrop={(e) => { e.preventDefault(); setKeo(false); void doc(e.dataTransfer.files[0]); }}
           className={cx('flex cursor-pointer flex-col items-center gap-1 rounded-2xl border-2 border-dashed px-4 py-6 text-center', keo ? 'border-do bg-do/5' : 'border-vien-2 bg-nen-2')}>
           <Upload className="h-6 w-6 text-do" />
@@ -736,6 +791,26 @@ function NhapFile({ dsCt, dsTo, quanTri, nhapDuoc, taiMau, dong, xong }: { dsCt:
           </div>
           {kqDoc.canhBao.map((c) => <div key={c} className="text-xs text-nguy">{c}</div>)}
           <div className="text-xs text-mo">Chỉ tiêu (mẫu số) = "Tổng số người" của tổ. Nếu ngày này đã có số liệu, các tổ trong file sẽ được ghi đè.</div>
+        </>}
+        {kqVd && <>
+          <div className="flex flex-wrap items-end gap-3">
+            <O nhan="Ngày kết quả" goiY={kqVd.ngay ? 'Lấy từ tiêu đề file, sửa được' : 'Không đọc được ngày – chọn ngày'}><input type="date" className={lopO} value={ngayN} max={homNayVN()} onChange={(e) => setNgayN(e.target.value)} /></O>
+            <div className="flex flex-col gap-1">{kqVd.cacCt.map((m) => { const t = trangThai(m); return <span key={m}><Chip nen={t.ok ? 'bg-[#DCFCE7]' : 'bg-nguy-nhat'} chu={t.ok ? 'text-[#15803D]' : 'text-nguy'}>{m}</Chip> <span className="text-xs text-mo">{t.nhan}</span></span>; })}</div>
+          </div>
+          {kqVd.heThong.length > 0 && <div className="grid gap-2 sm:grid-cols-3">{kqVd.heThong.map((h) => <div key={h.ma} className="rounded-xl border border-vien bg-nen-2 px-3 py-2"><div className="text-xs text-mo">Toàn phường · {h.ma}</div><div className="so font-bold">{so(h.da)} / {so(h.mau)} <span className="text-do">({pt((h.da / h.mau) * 100)})</span></div></div>)}</div>}
+          <div className="overflow-x-auto rounded-xl border border-vien">
+            <table className="w-full min-w-[560px] text-[0.8125rem]">
+              <thead className="bg-nen-2 text-left text-[0.75rem] text-mo"><tr><th className="px-2.5 py-2">Tổ dân phố (file)</th>{kqVd.cacCt.map((m) => <th key={m} className="px-2.5 py-2 text-right">{m}</th>)}<th className="px-2.5 py-2">Ghi chú</th></tr></thead>
+              <tbody>{kqVd.dong.map((d) => (
+                <tr key={d.tenFile} className={cx('border-t border-vien', !d.ma && 'bg-nguy-nhat')}>
+                  <td className="px-2.5 py-1.5 font-semibold">{d.tenFile}{!d.ma && <span className="ml-1 text-xs text-nguy">(không khớp)</span>}</td>
+                  {kqVd.cacCt.map((m) => <td key={m} className="so px-2.5 py-1.5 text-right">{d.theoCt[m] != null ? so(d.theoCt[m]) : '—'}</td>)}
+                  <td className="px-2.5 py-1.5 text-xs text-mo">{d.ghiChu ?? ''}</td>
+                </tr>))}</tbody>
+            </table>
+          </div>
+          {kqVd.canhBao.map((c) => <div key={c} className="text-xs text-nguy">{c}</div>)}
+          <div className="text-xs text-mo">Số theo tổ là <b>kết quả vận động cộng dồn</b>; số toàn phường lưu làm số liệu hệ thống của ngày này. Xem ở thẻ Tổng hợp.</div>
         </>}
         {loi && <div className="rounded-xl bg-nguy-nhat px-3 py-2 text-nguy">{loi}</div>}
         <div className="flex justify-end gap-2"><Nut onClick={dong}>Huỷ</Nut><Nut kieu="chinh" icon={<Save className="h-4 w-4" />} dangChay={dang} disabled={!coGhi || !ngayN} onClick={luu}>Lưu số liệu{ngayN ? ` ngày ${nd(ngayN)}` : ''}</Nut></div>

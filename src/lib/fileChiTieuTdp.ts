@@ -124,3 +124,69 @@ export async function xuatFileTongHop(opts: { ngay: string | null; dsTo: (ToFile
   XLSX.utils.book_append_sheet(wb, ws, 'Tổng hợp');
   XLSX.writeFile(wb, opts.tenFile);
 }
+
+// ===== File "KẾT QUẢ" (kết quả vận động cộng dồn theo tổ + số toàn phường trên hệ thống) =====
+// Dạng: dòng tiêu đề có "TỔ DÂN PHỐ" và các cột "Tích hợp TK ASXH", "Tích hợp BHYT", "Cài đặt QUANGTRI-S", "Ghi chú";
+// ô "CÁC CHỈ TIÊU CẦN HOÀN THÀNH" ghi số toàn phường dạng "được 23.721/27.033".
+export type KetQuaVanDong = {
+  ngay: string | null; tieuDe: string; cacCt: string[];
+  heThong: { ma: string; da: number; mau: number }[];
+  dong: { tenFile: string; ma: string | null; theoCt: Record<string, number>; ghiChu: string | null }[];
+  canhBao: string[];
+};
+const maTuChu = (s: string): string | null => {
+  const u = s.toUpperCase();
+  if (u.includes('ASXH') || u.includes('AN SINH')) return 'ASXH';
+  if (u.includes('BHYT') || u.includes('BẢO HIỂM Y TẾ')) return 'BHYT';
+  if (u.includes('QUANGTRI') || u.includes('QUẢNG TRỊ-S')) return 'QTS';
+  if (u.includes('SỨC KHỎE') || u.includes('SỨC KHOẺ')) return 'SSK';
+  return null;
+};
+const so = (x: string) => Number(x.replace(/[.\s]/g, ''));
+
+export async function laFileKetQua(file: File) {
+  const XLSX = await import('xlsx');
+  const wb = XLSX.read(await file.arrayBuffer(), { type: 'array' });
+  const ws = wb.Sheets[wb.SheetNames[0]];
+  const hang = XLSX.utils.sheet_to_json<unknown[]>(ws, { header: 1, raw: true, defval: null });
+  const i = hang.findIndex((r) => r.some((c) => typeof c === 'string' && /tổ dân phố/i.test(c.normalize('NFC'))) && r.some((c) => typeof c === 'string' && maTuChu(c) && !/[-–]\s*(đã|chưa)/i.test(c)));
+  return i >= 0 ? { hang, i } : null;
+}
+
+export async function docFileKetQua(file: File, dsTo: ToFile[]): Promise<KetQuaVanDong | null> {
+  const r = await laFileKetQua(file);
+  if (!r) return null;
+  const { hang, i } = r;
+  const canhBao: string[] = [];
+  const tieuDe = String(hang.slice(0, i).flat().find((c) => typeof c === 'string' && c.trim()) ?? '').trim();
+  const ms = [...tieuDe.normalize('NFC').matchAll(/ngày\s*(\d{1,2})\s*(?:tháng\s*(\d{1,2})\s*năm\s*(\d{4})|[./-]\s*(\d{1,2})\s*[./-]\s*(\d{4}))/gi)];
+  const m = ms[ms.length - 1];
+  const ngay = m ? `${m[3] ?? m[5]}-${(m[2] ?? m[4]).padStart(2, '0')}-${m[1].padStart(2, '0')}` : null;
+  const td = hang[i].map((c) => (c == null ? '' : String(c).normalize('NFC').trim()));
+  const cotTo = td.findIndex((c) => /tổ dân phố/i.test(c));
+  const cotGhi = td.findIndex((c) => /ghi chú/i.test(c));
+  const cot: Record<string, number> = {};
+  td.forEach((c, k) => { const ma = maTuChu(c); if (ma && k !== cotTo && !/các chỉ tiêu/i.test(c) && cot[ma] == null) cot[ma] = k; });
+  const cacCt = Object.keys(cot);
+  // Số toàn phường trong ô chữ "CÁC CHỈ TIÊU CẦN HOÀN THÀNH"
+  const cotChu = td.findIndex((c) => /các chỉ tiêu/i.test(c));
+  const chu = cotChu >= 0 ? hang.slice(i + 1).map((x) => x[cotChu]).filter((x) => typeof x === 'string').join('\n') : '';
+  const heThong: KetQuaVanDong['heThong'] = [];
+  chu.split(/\n\s*(?=\d+\.\s)/).forEach((doan) => {
+    const ma = maTuChu(doan.split(/[:\n]/)[0] ?? '');
+    const p = doan.match(/(\d[\d.]*)\s*\/\s*(\d[\d.]*)/);
+    if (ma && p && !heThong.some((h) => h.ma === ma)) heThong.push({ ma, da: so(p[1]), mau: so(p[2]) });
+  });
+  const dong: KetQuaVanDong['dong'] = [];
+  for (const x of hang.slice(i + 1)) {
+    const ten = x[cotTo] == null ? '' : String(x[cotTo]).trim();
+    if (!ten) continue;
+    if (/tổng|số tăng/i.test(ten.normalize('NFC'))) break;
+    const theoCt: Record<string, number> = {};
+    cacCt.forEach((ma) => { const v = Number(x[cot[ma]]); if (Number.isFinite(v)) theoCt[ma] = Math.round(v); });
+    const ma = timTo(/^\d+$/.test(ten) ? `TDP ${ten}` : ten, dsTo);
+    if (!ma) canhBao.push(`Không khớp tổ dân phố "${ten}" — dòng này bị bỏ qua.`);
+    dong.push({ tenFile: /^\d+$/.test(ten) ? `TDP ${ten}` : ten, ma, theoCt, ghiChu: cotGhi >= 0 && x[cotGhi] != null ? String(x[cotGhi]).trim() : null });
+  }
+  return { ngay, tieuDe, cacCt, heThong, dong, canhBao };
+}

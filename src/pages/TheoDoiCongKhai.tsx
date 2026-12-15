@@ -7,12 +7,14 @@ import { useDuLieu } from '../lib/useDuLieu';
 import { ngay as nd, ngayGio } from '../lib/dinhDang';
 import { mucMau, ptVN, soVN, tenNganTo, VongTyLe } from '../components/ChiTieuDA06';
 import { cx, DangTai } from '../components/ui';
+import TongHopDA06, { type THGhi, type THVd } from '../components/TongHopDA06';
 
-type Ct = { ma: string; ten: string; nguong: number; chu_tri: string | null };
-type To = { ma: string; ten: string; so_ho: number; thu_tu: number };
+type Ct = { ma: string; ten: string; nguong: number; nguong_toi_thieu?: number | null; chu_tri: string | null };
+type To = { ma: string; ten: string; so_ho: number; thu_tu: number; vi_do?: number | null; kinh_do?: number | null };
 type So = { chi_tieu: string; ngay: string; to_dan_pho: string; mau_so: number; da_lam: number; cap_nhat: string };
 type Tinh = { chi_tieu: string; ngay: string; mau_so: number | null; da_lam: number | null; tb_tinh: number | null; danh_gia: string | null };
-type GoiDuLieu = { chi_tieu: Ct[]; to_dan_pho: To[]; so_lieu: So[]; tinh: Tinh[] };
+type GoiDuLieu = { chi_tieu: Ct[]; to_dan_pho: To[]; so_lieu: So[]; tinh: Tinh[]; van_dong?: THVd[]; ghi_chu?: THGhi[] };
+const TONG_HOP = '__tong_hop';
 
 export default function TheoDoiCongKhai() {
   const { khoa = '' } = useParams();
@@ -28,7 +30,9 @@ export default function TheoDoiCongKhai() {
   const coSo = useMemo(() => (data?.chi_tieu ?? []).filter((c) => data?.so_lieu.some((s) => s.chi_tieu === c.ma)), [data]);
   // Mặc định mở chỉ tiêu có ngày trích xuất mới nhất, cùng ngày thì chỉ tiêu có nhiều kết quả hơn
   useEffect(() => {
-    if (maCt || !coSo.length || !data) return;
+    if (maCt || !data) return;
+    if ((data.van_dong ?? []).length || data.tinh.length || coSo.length > 1) { setMaCt(TONG_HOP); return; }
+    if (!coSo.length) return;
     const diem = (ma: string) => { const s = data.so_lieu.filter((x) => x.chi_tieu === ma); const d = s.reduce((m, x) => (x.ngay > m ? x.ngay : m), ''); return { d, l: s.filter((x) => x.ngay === d).reduce((t, x) => t + x.da_lam, 0) }; };
     setMaCt([...coSo].sort((a, b) => { const x = diem(a.ma), y = diem(b.ma); return y.d.localeCompare(x.d) || y.l - x.l; })[0].ma);
   }, [coSo, maCt, data]);
@@ -87,6 +91,10 @@ export default function TheoDoiCongKhai() {
         {/* Chọn chỉ tiêu + ngày */}
         <div className="flex flex-wrap items-center gap-2">
           <div className="-mx-1 flex min-w-0 flex-1 gap-2 overflow-x-auto px-1 pb-1">
+            <button onClick={() => setMaCt(TONG_HOP)}
+              className={cx('shrink-0 rounded-xl border px-3.5 py-2 text-sm font-semibold transition', maCt === TONG_HOP ? 'border-do bg-do text-white shadow-sm shadow-do/20' : 'border-vien-2 bg-white text-mo-2 hover:bg-nen-2')}>
+              Tổng hợp
+            </button>
             {coSo.map((c) => (
               <button key={c.ma} onClick={() => setMaCt(c.ma)}
                 className={cx('shrink-0 rounded-xl border px-3.5 py-2 text-sm font-semibold transition', c.ma === maCt ? 'border-do bg-do text-white shadow-sm shadow-do/20' : 'border-vien-2 bg-white text-mo-2 hover:bg-nen-2')}>
@@ -94,14 +102,16 @@ export default function TheoDoiCongKhai() {
               </button>
             ))}
           </div>
-          {cacNgay.length > 0 && (
+          {maCt !== TONG_HOP && cacNgay.length > 0 && (
             <select value={ngayChon} onChange={(e) => setNgayChon(e.target.value)} className="min-h-10 rounded-xl border border-vien-2 bg-white px-3 text-sm font-semibold">
               {[...cacNgay].reverse().map((d) => <option key={d} value={d}>Ngày {nd(d)}</option>)}
             </select>
           )}
         </div>
 
-        {!ct || !ngayChon ? <div className="rounded-2xl border border-vien bg-white p-6 text-center text-sm text-mo">Chưa có số liệu để hiển thị.</div> : <>
+        {maCt === TONG_HOP ? (
+          <TongHopDA06 du={{ dsCt: data.chi_tieu, dsTo: data.to_dan_pho, soLieu: data.so_lieu, tinh: data.tinh, vanDong: data.van_dong ?? [], ghiChu: data.ghi_chu ?? [] }} />
+        ) : !ct || !ngayChon ? <div className="rounded-2xl border border-vien bg-white p-6 text-center text-sm text-mo">Chưa có số liệu để hiển thị.</div> : <>
           {/* Hero */}
           <section className="noi-len-hero relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#6E1212] via-[#8B1A1A] to-[#B23A22] p-5 text-white sm:p-7">
             <div className="pointer-events-none absolute -right-16 -top-24 h-80 w-80 rounded-full bg-[radial-gradient(circle,rgba(232,178,58,.38),transparent_65%)]" />
