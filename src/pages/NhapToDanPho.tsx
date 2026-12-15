@@ -5,6 +5,7 @@ import { loiDe, supabase } from '../lib/supabase';
 import { useDuLieu } from '../lib/useDuLieu';
 import { ngay as nd } from '../lib/dinhDang';
 import { DangTai, cx } from '../components/ui';
+import { DanhSachTo } from '../components/DanhSachDanDA06';
 
 type Goi = {
   to: { ma: string; ten: string; so_ho: number }; hom_nay: string; han: string;
@@ -26,9 +27,9 @@ const gioVN = (iso: string) => new Date(iso).toLocaleString('sv-SE', { timeZone:
 export default function NhapToDanPho() {
   const { khoa = '' } = useParams();
   const dl = useDuLieu(async () => {
-    const { data, error } = await supabase.rpc('ct_tdp_to_xem', { p_khoa: khoa });
-    if (error) throw error;
-    return data as Goi;
+    const [a, b] = await Promise.all([supabase.rpc('ct_tdp_to_xem', { p_khoa: khoa }), supabase.rpc('ct_tdp_to_ds', { p_khoa: khoa })]);
+    if (a.error) throw a.error;
+    return { ...(a.data as Goi), ds: b.error ? null : (b.data as Parameters<typeof DanhSachTo>[0]['ds']) };
   }, [khoa]);
   const [ngay, setNgay] = useState('');
   const [nguoi, setNguoi] = useState(() => { try { return localStorage.getItem('bcd57-to-nguoi') ?? ''; } catch { return ''; } });
@@ -83,18 +84,23 @@ export default function NhapToDanPho() {
   };
 
   return (
-    <div className="chu-ct min-h-dvh bg-nen pb-28 text-den">
+    <div className="chu-ct min-h-dvh bg-nen pb-40 text-den">
       <header className="bg-gradient-to-br from-[#6E1212] via-[#8B1A1A] to-[#B23A22] px-4 pb-5 pt-4 text-white">
         <div className="mx-auto max-w-[560px]">
           <div className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#F0C9C4]">◉ BCĐ 57 · Phường Nam Đông Hà</div>
           <h1 className="m-0 mt-1.5 text-[1.375rem] font-bold">{d.to.ten}</h1>
-          <p className="m-0 text-[0.8125rem] text-[#F6DCD8]">Báo cáo kết quả Đề án 06 hằng ngày · {soVN(d.to.so_ho)} hộ</p>
+          <p className="m-0 text-[0.8125rem] text-[#F6DCD8]">{d.ds && d.ds.dan.length ? `Tích chọn người đã thực hiện · ${soVN(d.ds.dan.length)} người trong danh sách` : `Báo cáo kết quả Đề án 06 hằng ngày · ${soVN(d.to.so_ho)} hộ`}</p>
           <div className="mt-2.5 inline-block rounded-lg border border-white/30 bg-white/15 px-2.5 py-1 text-[0.8125rem]">
             Hạn gửi hôm nay: <b>{d.han.replace(':', 'h')}</b> · {homNayGui ? <b className="text-[#BBF7D0]">Đã gửi</b> : quaHan ? <b className="text-[#FECACA]">Quá hạn, chưa gửi</b> : 'Chưa gửi'}
           </div>
         </div>
       </header>
 
+      {d.ds && d.ds.dan.length > 0 ? (
+        <main className="mx-auto flex max-w-[560px] flex-col gap-3 px-3 pt-3">
+          <DanhSachTo khoa={khoa} ds={d.ds} homNay={d.hom_nay} han={d.han} daGuiHomNay={d.da_gui.find((g) => g.ngay === d.hom_nay) ? gioVN(d.da_gui.find((g) => g.ngay === d.hom_nay)!.luc).slice(11) : null} taiLai={dl.taiLai} />
+        </main>
+      ) : <>
       <main className="mx-auto flex max-w-[560px] flex-col gap-3 px-3.5 pt-3.5">
         {xong && <div className="rounded-xl border border-[#86EFAC] bg-[#F0FDF4] px-4 py-3 text-[0.9375rem] font-semibold text-[#15803D]">✓ Đã gửi số liệu ngày {nd(ngay)}. Cảm ơn đồng chí!</div>}
         <section className="rounded-2xl border border-vien bg-white p-3.5">
@@ -155,6 +161,7 @@ export default function NhapToDanPho() {
           <button onClick={gui} disabled={dang} className="h-[50px] w-full rounded-xl bg-do text-base font-bold text-white disabled:opacity-60">{dang ? 'Đang gửi…' : `Gửi số liệu ngày ${nd(ngay).slice(0, 5)}`}</button>
         </div>
       </div>
+      </>}
     </div>
   );
 }

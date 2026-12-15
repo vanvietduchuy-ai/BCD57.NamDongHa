@@ -7,6 +7,7 @@ import { homNayVN, ngay as dinhNgay } from '../lib/dinhDang';
 import { docFileKetQua, xuatFileKetQua, xuatFileMauKetQua, type KetQuaVanDong } from '../lib/fileChiTieuTdp';
 import TongHopDA06, { type THGhi, type THGiao, type THTinh, type THVd } from '../components/TongHopDA06';
 import ChiTietChiTieuDA06 from '../components/ChiTietChiTieuDA06';
+import { BangDanhSach, NapDanhSach } from '../components/DanhSachDanDA06';
 import { NhapTrucTiep, TheoDoiNhap, TheoDoiTo } from '../components/NhapChiTieuDA06';
 const BanDo3D = lazy(() => import('../components/BanDo3D'));
 import { Chip, cx, DangTai, HopLoi, HopThoai, lopO, Nut, O, The, TieuDeTrang } from '../components/ui';
@@ -151,7 +152,7 @@ export default function ChiTieuTdp() {
         </div>
         <NhapTrucTiep dsCt={dsCt} dsTo={dsTo} du={th.data} nhapDuoc={nhapDuoc} xong={th.taiLai} />
       </>)}
-      {tab === 'theo_doi' && <><TheoDoiTo dsTo={dsTo} du={th.data ?? null} /><TheoDoiNhap dsCt={dsCt} dv={dv} quanTri={laQuanTri(hoSo)} /></>}
+      {tab === 'theo_doi' && <><TheoDoiTo dsTo={dsTo} du={th.data ?? null} /><BangDanhSach dsTo={dsTo} dsCt={dsCt} /><TheoDoiNhap dsCt={dsCt} dv={dv} quanTri={laQuanTri(hoSo)} /></>}
       {tab === 'thiet_lap' && laQuanTri(hoSo) && <ThietLap dsCt={nen.data?.ct ?? []} dsTo={dsTo} dv={dv} taiLai={nen.taiLai} giao={th.data?.giao ?? []} tongHeThong={(ma) => { const r = (th.data?.tinh ?? []).filter((x) => x.chi_tieu === ma && x.mau_so).sort((a, b) => b.ngay.localeCompare(a.ngay))[0]; return r?.mau_so ?? null; }} nhapDuoc={nhapDuoc} taiLaiGiao={th.taiLai} />}
       {!dsCt.length && <The className="p-5 text-sm text-mo">Chưa có chỉ tiêu nào. Cơ quan Thường trực thêm chỉ tiêu ở thẻ Thiết lập.</The>}
     </div>
@@ -163,6 +164,7 @@ function ThietLap({ dsCt, dsTo, dv, taiLai, giao, tongHeThong, nhapDuoc, taiLaiG
   const [giaoCt, setGiaoCt] = useState<ChiTieu | null>(null);
   const [sua, setSua] = useState<Partial<ChiTieu> & { moi?: boolean } | null>(null);
   const [suaTo, setSuaTo] = useState<To | null>(null);
+  const [napDs, setNapDs] = useState(false);
   const [dang, setDang] = useState(false);
   const [loi, setLoi] = useState<string | null>(null);
   const tenDv = (id: string | null) => dv.find((d) => d.id === id)?.ten ?? 'Chưa giao';
@@ -202,7 +204,9 @@ function ThietLap({ dsCt, dsTo, dv, taiLai, giao, tongHeThong, nhapDuoc, taiLaiG
         </table>
       </The>
       <The className="overflow-hidden">
-        <div className="p-4 text-sm font-bold">16 tổ dân phố (từ 30/06/2026)</div>
+        <div className="flex flex-wrap items-center gap-2 p-4"><span className="flex-1 text-sm font-bold">16 tổ dân phố (từ 30/06/2026)</span>
+          <Nut kieu="chinh" icon={<Upload className="h-4 w-4" />} onClick={() => setNapDs(true)}>Nạp danh sách người dân</Nut></div>
+        {napDs && <NapDanhSach dsCt={dsCt} dsTo={dsTo} dong={() => setNapDs(false)} xong={async () => { await taiLai(); await taiLaiGiao(); }} />}
         <div className="overflow-x-auto">
           <table className="w-full min-w-[560px] text-[0.8125rem]">
             <thead className="bg-nen-2 text-left text-[0.75rem] text-mo"><tr><th className="px-3 py-2.5">Tổ dân phố</th><th className="px-3 py-2.5 text-right">Số hộ</th><th className="px-3 py-2.5">Cán bộ phụ trách</th><th /></tr></thead>
