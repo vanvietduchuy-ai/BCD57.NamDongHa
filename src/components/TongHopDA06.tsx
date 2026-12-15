@@ -7,7 +7,7 @@ import { cx } from './ui';
 export type THCt = { ma: string; ten: string; nguong: number; nguong_toi_thieu?: number | null };
 export type THTo = { ma: string; ten: string; thu_tu: number; vi_do?: number | null; kinh_do?: number | null };
 export type THSo = { chi_tieu: string; ngay: string; to_dan_pho: string; mau_so: number; da_lam: number };
-export type THTinh = { chi_tieu: string; ngay: string; mau_so: number | null; da_lam: number | null };
+export type THTinh = { chi_tieu: string; ngay: string; mau_so: number | null; da_lam: number | null; vd_tang_ngay?: number | null };
 export type THVd = { chi_tieu: string; ngay: string; to_dan_pho: string; so_luong: number };
 export type THGhi = { ngay: string; to_dan_pho: string; ghi_chu: string };
 export type DuLieuTH = { dsCt: THCt[]; dsTo: THTo[]; soLieu: THSo[]; tinh: THTinh[]; vanDong: THVd[]; ghiChu: THGhi[] };
@@ -46,12 +46,16 @@ export default function TongHopDA06({ du, tieuDe = 'Tổng hợp kết quả cá
   // Vận động theo tổ: lần cập nhật gần nhất tính đến ngày đang xem
   const dVd = [...new Set(vanDong.map((v) => v.ngay))].filter((d) => d <= ngay).sort().pop() ?? null;
   const vdNgay = vanDong.filter((v) => v.ngay === dVd);
+  const dVdT = [...new Set(vanDong.map((v) => v.ngay))].filter((d) => dVd != null && d < dVd).sort().pop() ?? null;
+  const vdTruoc = vanDong.filter((v) => v.ngay === dVdT);
   const ctVd = the.filter((t) => vdNgay.some((v) => v.chi_tieu === t.c.ma));
   const ghiNgay = new Map(ghiChu.filter((g) => g.ngay === dVd).map((g) => [g.to_dan_pho, g.ghi_chu]));
   const bangVd = dsTo.map((to) => {
     const theo: Record<string, number> = {};
     ctVd.forEach((t) => { theo[t.c.ma] = vdNgay.find((v) => v.chi_tieu === t.c.ma && v.to_dan_pho === to.ma)?.so_luong ?? 0; });
-    return { to, theo, tong: Object.values(theo).reduce((a, b) => a + b, 0), ghi: ghiNgay.get(to.ma) ?? null };
+    const tongTruoc = dVdT ? ctVd.reduce((a, t) => a + (vdTruoc.find((v) => v.chi_tieu === t.c.ma && v.to_dan_pho === to.ma)?.so_luong ?? 0), 0) : null;
+    const tong = Object.values(theo).reduce((a, b) => a + b, 0);
+    return { to, theo, tong, ngayTang: tongTruoc != null ? tong - tongTruoc : null, ghi: ghiNgay.get(to.ma) ?? null };
   });
   const maxTong = Math.max(1, ...bangVd.map((x) => x.tong));
   const thieuBc = bangVd.filter((x) => x.ghi && /chưa có báo cáo/i.test(x.ghi));
@@ -124,7 +128,7 @@ export default function TongHopDA06({ du, tieuDe = 'Tổng hợp kết quả cá
               <thead className="bg-[#FAF5F4] text-left text-[0.75rem] text-mo"><tr>
                 <th className="px-3 py-2.5 text-center">#</th><th className="px-3 py-2.5">Tổ dân phố</th>
                 {ctVd.length > 1 && ctVd.map((t) => <th key={t.c.ma} className="px-3 py-2.5 text-right">{tenNganCt(t.c.ma, t.c.ten)}</th>)}
-                <th className="w-[300px] px-3 py-2.5">{ctVd.length > 1 ? 'Tổng' : 'Kết quả vận động'}</th><th className="px-3 py-2.5">Ghi chú</th>
+                <th className="w-[300px] px-3 py-2.5">{ctVd.length > 1 ? 'Tổng' : 'Kết quả vận động'}</th><th className="px-3 py-2.5 text-right">Thực hiện ngày</th><th className="px-3 py-2.5">Ghi chú</th>
               </tr></thead>
               <tbody>
                 {[...bangVd].sort((a, b) => b.tong - a.tong).map((x, i) => (
@@ -140,6 +144,7 @@ export default function TongHopDA06({ du, tieuDe = 'Tổng hợp kết quả cá
                         <b className="so w-12 text-right">{soVN(x.tong)}</b>
                       </div>
                     </td>
+                    <td className={cx('so px-3 py-2 text-right font-semibold', x.ngayTang == null ? 'text-mo' : x.ngayTang > 0 ? 'text-[#1E9E5A]' : 'text-nguy')}>{x.ngayTang == null ? '—' : (x.ngayTang > 0 ? '+' : '') + soVN(x.ngayTang)}</td>
                     <td className={cx('min-w-[200px] px-3 py-2 text-xs', x.ghi && /chưa có báo cáo/i.test(x.ghi) ? 'font-semibold text-nguy' : 'text-mo')}>{x.ghi ?? ''}</td>
                   </tr>
                 ))}
@@ -147,54 +152,13 @@ export default function TongHopDA06({ du, tieuDe = 'Tổng hợp kết quả cá
               <tfoot><tr className="border-t border-vien bg-[#FAF5F4] font-extrabold text-do">
                 <td /><td className="px-3 py-2.5">Tổng cộng</td>
                 {ctVd.length > 1 && ctVd.map((t) => <td key={t.c.ma} className="so px-3 py-2.5 text-right">{soVN(bangVd.reduce((a, x) => a + (x.theo[t.c.ma] ?? 0), 0))}</td>)}
-                <td className="so px-3 py-2.5">{soVN(bangVd.reduce((a, x) => a + x.tong, 0))}</td><td />
+                <td className="so px-3 py-2.5">{soVN(bangVd.reduce((a, x) => a + x.tong, 0))}</td>
+                <td className="so px-3 py-2.5 text-right">{(() => { const t = ctVd.reduce((a, c) => a + (tinh.find((x) => x.chi_tieu === c.c.ma && x.ngay === dVd)?.vd_tang_ngay ?? NaN), 0); return Number.isFinite(t) ? '+' + soVN(t) : dVdT ? '+' + soVN(bangVd.reduce((a, x) => a + (x.ngayTang ?? 0), 0)) : '—'; })()}</td><td />
               </tr></tfoot>
             </table>
           </div>
         </section>
       </>}
-
-      {/* Tỷ lệ theo danh sách rà soát của tổ (chỉ khi xem 1 chỉ tiêu) */}
-      {dsCt.length === 1 && (() => {
-        const ma = dsCt[0].ma;
-        const dRs = [...new Set(soLieu.filter((x) => x.chi_tieu === ma && x.ngay <= ngay).map((x) => x.ngay))].sort().pop();
-        if (!dRs) return null;
-        const theo = new Map(soLieu.filter((x) => x.chi_tieu === ma && x.ngay === dRs).map((x) => [x.to_dan_pho, x]));
-        const dong = dsTo.map((to) => { const v = theo.get(to.ma); return { to, v, tl: v && v.mau_so ? (v.da_lam / v.mau_so) * 100 : null }; });
-        const M = dong.reduce((a, x) => a + (x.v?.mau_so ?? 0), 0), D = dong.reduce((a, x) => a + (x.v?.da_lam ?? 0), 0);
-        const TL = M ? (D / M) * 100 : 0, muc = dsCt[0].nguong * 100;
-        const mau = (p: number) => (p >= muc ? 'bg-[#16A34A] text-[#15803D]' : p >= TL ? 'bg-[#D97706] text-[#B45309]' : 'bg-nguy text-nguy');
-        return <>
-          <div className="flex flex-wrap items-end gap-2">
-            <h3 className="m-0 flex-1 text-[0.8125rem] font-extrabold uppercase tracking-wide text-do">Tỷ lệ theo danh sách rà soát của tổ dân phố · {nd(dRs)}</h3>
-            <span className="text-xs text-mo">Tính trên danh sách tổ rà soát, không phải số toàn phường trên hệ thống</span>
-          </div>
-          <section className="overflow-hidden rounded-2xl border border-vien bg-white">
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] text-[0.8125rem]">
-                <thead className="bg-[#FAF5F4] text-left text-[0.75rem] text-mo"><tr>
-                  <th className="px-3 py-2.5 text-center">#</th><th className="px-3 py-2.5">Tổ dân phố</th><th className="px-3 py-2.5 text-right">Danh sách</th><th className="px-3 py-2.5 text-right">Đã thực hiện</th><th className="px-3 py-2.5 text-right">Chưa</th><th className="w-[260px] px-3 py-2.5">Tỷ lệ</th>
-                </tr></thead>
-                <tbody>
-                  {[...dong].sort((a, b) => (b.tl ?? -1) - (a.tl ?? -1)).map((x, i) => (
-                    <tr key={x.to.ma} className="border-t border-vien">
-                      <td className="px-3 py-2 text-center text-mo">{i + 1}</td>
-                      <td className="whitespace-nowrap px-3 py-2 font-bold text-do">{tenNganTo(x.to.ten)}</td>
-                      <td className="so px-3 py-2 text-right">{x.v ? soVN(x.v.mau_so) : '—'}</td>
-                      <td className="so px-3 py-2 text-right">{x.v ? soVN(x.v.da_lam) : '—'}</td>
-                      <td className="so px-3 py-2 text-right">{x.v ? soVN(Math.max(0, x.v.mau_so - x.v.da_lam)) : '—'}</td>
-                      <td className="px-3 py-2">{x.tl != null ? <div className="flex items-center gap-2"><div className="h-2.5 flex-1 overflow-hidden rounded-full bg-[#F1ECEA]"><div className={cx('thanh-chay h-full rounded-full', mau(x.tl).split(' ')[0])} style={{ width: `${Math.min(100, x.tl)}%` }} /></div><b className={cx('so w-14 text-right', mau(x.tl).split(' ')[1])}>{ptVN(x.tl)}</b></div> : <span className="text-xs text-mo">Chưa nhập</span>}</td>
-                    </tr>
-                  ))}
-                </tbody>
-                <tfoot><tr className="border-t border-vien bg-[#FAF5F4] font-extrabold text-do">
-                  <td /><td className="px-3 py-2.5">Tổng các tổ</td><td className="so px-3 py-2.5 text-right">{soVN(M)}</td><td className="so px-3 py-2.5 text-right">{soVN(D)}</td><td className="so px-3 py-2.5 text-right">{soVN(Math.max(0, M - D))}</td><td className="so px-3 py-2.5">{ptVN(TL)}</td>
-                </tr></tfoot>
-              </table>
-            </div>
-          </section>
-        </>;
-      })()}
 
       {/* Xu hướng toàn phường */}
       <XuHuongNhieu the={the.filter((t) => t.nay)} cacNgay={cacNgay} toanPhuong={toanPhuong} />

@@ -6,6 +6,7 @@ import { kq, useDuLieu } from '../lib/useDuLieu';
 import { homNayVN, ngay as dinhNgay } from '../lib/dinhDang';
 import { docFileKetQua, docFileTongHop, xuatFileTongHop, type KetQuaDoc, type KetQuaVanDong } from '../lib/fileChiTieuTdp';
 import TongHopDA06, { type THGhi, type THSo, type THTinh, type THVd } from '../components/TongHopDA06';
+import ChiTietChiTieuDA06 from '../components/ChiTietChiTieuDA06';
 import { Chip, cx, DangTai, HopLoi, HopThoai, lopO, Nut, O, The, TieuDeTrang } from '../components/ui';
 
 // ===== Kiểu dữ liệu =====
@@ -56,7 +57,7 @@ export default function ChiTieuTdp() {
   const th = useDuLieu(async () => {
     const [a, b, c, d] = await Promise.all([
       supabase.from('ct_tdp_so_lieu').select('chi_tieu, ngay, to_dan_pho, mau_so, da_lam'),
-      supabase.from('ct_tdp_tinh').select('chi_tieu, ngay, mau_so, da_lam'),
+      supabase.from('ct_tdp_tinh').select('chi_tieu, ngay, mau_so, da_lam, vd_tang_ngay'),
       supabase.from('ct_tdp_van_dong').select('chi_tieu, ngay, to_dan_pho, so_luong'),
       supabase.from('ct_tdp_ghi_chu').select('ngay, to_dan_pho, ghi_chu'),
     ]);
@@ -136,7 +137,7 @@ export default function ChiTieuTdp() {
       {tab !== 'tong_hop' && sl.loi && <HopLoi loi={sl.loi} taiLai={sl.taiLai} />}
       {tab !== 'thiet_lap' && sl.dangTai && !sl.data && <DangTai />}
       {ct && tab === 'tong_quan' && (th.loi ? <HopLoi loi={th.loi} taiLai={th.taiLai} /> : !th.data ? <DangTai /> : (
-        <TongHopDA06 tieuDe={ct.ten} du={{ dsCt: [ct], dsTo, soLieu: th.data.soLieu.filter((x) => x.chi_tieu === ct.ma), tinh: th.data.tinh.filter((x) => x.chi_tieu === ct.ma), vanDong: th.data.vanDong.filter((x) => x.chi_tieu === ct.ma), ghiChu: th.data.ghiChu }} />
+        <ChiTietChiTieuDA06 key={ct.ma} du={{ dsCt: [ct], dsTo, soLieu: th.data.soLieu.filter((x) => x.chi_tieu === ct.ma), tinh: th.data.tinh.filter((x) => x.chi_tieu === ct.ma), vanDong: th.data.vanDong.filter((x) => x.chi_tieu === ct.ma), ghiChu: th.data.ghiChu }} />
       ))}
       {ct && sl.data && tab === 'lich_su' && <LichSuCt ct={ct} so={sl.data.so} tinh={sl.data.tinh} cacNgay={cacNgay} duocNhap={duocNhap} xem={(d) => { setNgayChon(d); setTab('tong_quan'); }} sua={(d) => { setNgayChon(d); setTab('nhap'); }} taiLai={sl.taiLai} />}
       {ct && sl.data && tab === 'nhap' && duocNhap && <NhapCt key={ct.ma} ct={ct} dsTo={dsTo} so={sl.data.so} tinh={sl.data.tinh} ngayDau={ngayChon} xong={async (d) => { await sl.taiLai(); await th.taiLai(); setNgayChon(d); setTab('tong_quan'); }} />}
@@ -438,7 +439,7 @@ function NhapFile({ dsCt, dsTo, quanTri, nhapDuoc, taiMau, dong, xong }: { dsCt:
       const { error } = await supabase.rpc('luu_ct_tdp_tong_hop', {
         p_ngay: ngayN,
         p_van_dong: kqVd.dong.filter((d) => d.ma).flatMap((d) => ok.filter((ma) => d.theoCt[ma] != null).map((ma) => ({ chi_tieu: ma, to_dan_pho: d.ma, so_luong: d.theoCt[ma] }))),
-        p_he_thong: kqVd.heThong.filter((h) => ok.includes(h.ma)).map((h) => ({ chi_tieu: h.ma, mau_so: h.mau, da_lam: h.da })),
+        p_he_thong: ok.filter((ma) => kqVd.heThong.some((h) => h.ma === ma) || kqVd.tangNgay[ma] != null).map((ma) => { const h = kqVd.heThong.find((x) => x.ma === ma); return { chi_tieu: ma, mau_so: h?.mau ?? '', da_lam: h?.da ?? '', vd_tang_ngay: kqVd.tangNgay[ma] ?? '' }; }),
         p_ghi_chu: kqVd.dong.filter((d) => d.ma && d.ghiChu).map((d) => ({ to_dan_pho: d.ma, ghi_chu: d.ghiChu })),
       });
       if (error) throw error;

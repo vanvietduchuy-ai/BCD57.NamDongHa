@@ -131,6 +131,7 @@ export async function xuatFileTongHop(opts: { ngay: string | null; dsTo: (ToFile
 export type KetQuaVanDong = {
   ngay: string | null; tieuDe: string; cacCt: string[];
   heThong: { ma: string; da: number; mau: number }[];
+  tangNgay: Record<string, number>;   // dòng "Số tăng trong ngày" (tổng các tổ báo cáo)
   dong: { tenFile: string; ma: string | null; theoCt: Record<string, number>; ghiChu: string | null }[];
   canhBao: string[];
 };
@@ -188,5 +189,8 @@ export async function docFileKetQua(file: File, dsTo: ToFile[]): Promise<KetQuaV
     if (!ma) canhBao.push(`Không khớp tổ dân phố "${ten}" — dòng này bị bỏ qua.`);
     dong.push({ tenFile: /^\d+$/.test(ten) ? `TDP ${ten}` : ten, ma, theoCt, ghiChu: cotGhi >= 0 && x[cotGhi] != null ? String(x[cotGhi]).trim() : null });
   }
-  return { ngay, tieuDe, cacCt, heThong, dong, canhBao };
+  const tangNgay: Record<string, number> = {};
+  const rTang = hang.slice(i + 1).find((x) => x.some((c) => typeof c === 'string' && /số tăng trong ngày/i.test(c.normalize('NFC'))));
+  if (rTang) cacCt.forEach((ma) => { const v = Number(rTang[cot[ma]]); if (Number.isFinite(v)) tangNgay[ma] = Math.round(v); });
+  return { ngay, tieuDe, cacCt, heThong, tangNgay, dong, canhBao };
 }

@@ -8,6 +8,7 @@ import { ngayGio } from '../lib/dinhDang';
 import { tenNganCt } from '../components/ChiTieuDA06';
 import { cx, DangTai } from '../components/ui';
 import TongHopDA06, { type THGhi, type THVd } from '../components/TongHopDA06';
+import ChiTietChiTieuDA06 from '../components/ChiTietChiTieuDA06';
 
 type Ct = { ma: string; ten: string; nguong: number; nguong_toi_thieu?: number | null; chu_tri: string | null };
 type To = { ma: string; ten: string; so_ho: number; thu_tu: number; vi_do?: number | null; kinh_do?: number | null };
@@ -88,7 +89,7 @@ export default function TheoDoiCongKhai() {
         {maCt === TONG_HOP ? (
           <TongHopDA06 du={{ dsCt: data.chi_tieu, dsTo: data.to_dan_pho, soLieu: data.so_lieu, tinh: data.tinh, vanDong: data.van_dong ?? [], ghiChu: data.ghi_chu ?? [] }} />
         ) : !ct ? null : <>
-          <TongHopDA06 tieuDe={ct.ten} du={{ dsCt: [ct], dsTo: data.to_dan_pho, soLieu: data.so_lieu.filter((x) => x.chi_tieu === ct.ma), tinh: data.tinh.filter((x) => x.chi_tieu === ct.ma), vanDong: (data.van_dong ?? []).filter((x) => x.chi_tieu === ct.ma), ghiChu: data.ghi_chu ?? [] }} />
+          <ChiTietChiTieuDA06 key={ct.ma} du={{ dsCt: [ct], dsTo: data.to_dan_pho, soLieu: data.so_lieu.filter((x) => x.chi_tieu === ct.ma), tinh: data.tinh.filter((x) => x.chi_tieu === ct.ma), vanDong: (data.van_dong ?? []).filter((x) => x.chi_tieu === ct.ma), ghiChu: data.ghi_chu ?? [] }} />
         </>}
 
         <footer className="flex items-center justify-center gap-1.5 pt-2 text-center text-xs text-mo">
