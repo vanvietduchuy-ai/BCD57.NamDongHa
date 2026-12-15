@@ -57,11 +57,12 @@ export default function ChiTietChiTieuDA06({ du }: { du: DuLieuTH }) {
   const xepVd = [...dong].filter((x) => x.vd != null).sort((a, b) => (b.tl ?? -1) - (a.tl ?? -1) || b.vd! - a.vd!);
   const maxVd = Math.max(1, ...xepVd.map((x) => x.vd!));
   const hang = [...xepVd, ...dong.filter((x) => x.vd == null)];
-  // Màu thanh của tổ: so với mức bình quân các tổ (trên bình quân – từ 70% bình quân – thấp)
-  const mkTo = (x: { vd: number | null; tl: number | null }): MauKQ => x.tl != null && tlPhuong ? mauKetQua(x.tl, tlPhuong, tlPhuong * 0.7) : mauKetQua(x.vd ?? 0, maxVd * 0.66, maxVd * 0.33);
+  // Màu thanh của tổ theo mức hoàn thành so với mức giao (cùng quy ước toàn trang), không theo thứ hạng
+  const mkTo = (x: { vd: number | null; tl: number | null }): MauKQ => mauKetQua(x.tl ?? 0, muc * 100, toiThieu != null ? toiThieu * 100 : null);
   const tlPhuong = tongPhai ? (tongVd / tongPhai) * 100 : null;
-  const maxTl = Math.max(0.0001, ...dong.map((x) => x.tl ?? 0));
-  const doDai = (x: { vd: number | null; tl: number | null }) => (x.tl != null ? (x.tl / maxTl) * 100 : x.vd != null ? (x.vd / maxVd) * 100 : 0);
+  // Thanh vẽ theo thang tuyệt đối 0–100%: 8,2% thì dài 8,2%; vạch đứng là mức giao
+  const doDai = (x: { vd: number | null; tl: number | null }) => (x.tl != null ? x.tl : x.vd != null ? (x.vd / maxVd) * 100 : 0);
+  const vachGiao = coVd && dong.some((x) => x.tl != null) ? muc * 100 : null;
   const soBcDu = dong.filter((x) => x.vd != null && !x.thieu).length;
   const ChipBc = ({ x }: { x: (typeof dong)[number] }) => x.thieu
     ? <span className="inline-block whitespace-nowrap rounded-md bg-nguy-nhat px-1.5 py-0.5 text-[11px] font-bold text-nguy" title={x.ngayThieu ? `Chưa báo cáo ngày ${x.ngayThieu}` : undefined}>Thiếu {x.thieu} ngày</span>
@@ -167,7 +168,7 @@ export default function ChiTietChiTieuDA06({ du }: { du: DuLieuTH }) {
                     <b className="so" style={{ color: m.dam }}>{x.vd != null ? soVN(x.vd) : '—'}</b>
                     {x.phai != null && <span className="so text-xs text-mo">/{soVN(x.phai)}</span>}
                   </div>
-                  <div className="ml-[30px] flex items-center gap-2"><Thanh pt={doDai(x)} m={m} /><b className="so w-12 text-right text-xs" style={{ color: m.dam }}>{x.tl != null ? ptVN(x.tl) : ''}</b></div>
+                  <div className="ml-[30px] flex items-center gap-2"><Thanh pt={doDai(x)} m={m} vach={vachGiao} /><b className="so w-12 text-right text-xs" style={{ color: m.dam }}>{x.tl != null ? ptVN(x.tl) : ''}</b></div>
                   <div className="ml-[30px] flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-mo">
                     {x.ngayTang != null && <span>Trong ngày <b className={cx('so', x.ngayTang > 0 ? 'text-[#15803D]' : 'text-nguy')}>{dau(x.ngayTang)}</b></span>}
                     <ChipBc x={x} />
@@ -184,7 +185,7 @@ export default function ChiTietChiTieuDA06({ du }: { du: DuLieuTH }) {
               <thead className="bg-[#FAF5F4] text-left text-[0.75rem] text-mo"><tr>
                 <th className="w-12 px-2.5 py-2.5 text-center">Hạng</th><th className="px-2.5 py-2.5">Tổ dân phố</th>
                 <th className="px-2.5 py-2.5 text-right">Phải thực hiện{!coGiao && <span className="font-normal"> (≈)</span>}</th>
-                <th className="px-2.5 py-2.5 text-right">Đã thực hiện</th><th className="w-[30%] px-2.5 py-2.5">Tỷ lệ hoàn thành</th>
+                <th className="px-2.5 py-2.5 text-right">Đã thực hiện</th><th className="w-[30%] px-2.5 py-2.5">Tỷ lệ hoàn thành{vachGiao != null && <span className="ml-1 font-normal">(vạch: mức giao {ptVN(vachGiao, 0)})</span>}</th>
                 <th className="px-2.5 py-2.5 text-right">Trong ngày</th><th className="px-2.5 py-2.5 text-center">Báo cáo</th><th className="px-2.5 py-2.5">Ghi chú</th>
               </tr></thead>
               <tbody>
@@ -196,7 +197,7 @@ export default function ChiTietChiTieuDA06({ du }: { du: DuLieuTH }) {
                       <td className="whitespace-nowrap px-2.5 py-2 font-bold text-do">{x.ten}</td>
                       <td className="so px-2.5 py-2 text-right">{x.phai != null ? soVN(x.phai) : '—'}</td>
                       <td className="so px-2.5 py-2 text-right font-semibold">{x.vd != null ? soVN(x.vd) : '—'}</td>
-                      <td className="px-2.5 py-2"><div className="flex items-center gap-2"><Thanh pt={doDai(x)} m={m} /><b className="so w-14 text-right" style={{ color: m.dam }}>{x.tl != null ? ptVN(x.tl) : '—'}</b></div></td>
+                      <td className="px-2.5 py-2"><div className="flex items-center gap-2"><Thanh pt={doDai(x)} m={m} vach={vachGiao} /><b className="so w-14 text-right" style={{ color: m.dam }}>{x.tl != null ? ptVN(x.tl) : '—'}</b></div></td>
                       <td className={cx('so px-2.5 py-2 text-right font-semibold', x.ngayTang == null ? 'text-mo' : x.ngayTang > 0 ? 'text-[#15803D]' : 'text-nguy')}>{x.ngayTang != null ? dau(x.ngayTang) : '—'}</td>
                       <td className="px-2.5 py-2 text-center"><ChipBc x={x} /></td>
                       <td className="min-w-[170px] px-2.5 py-2 text-xs text-mo">{x.ngayThieu && <div className="text-nguy">Chưa BC ngày {x.ngayThieu}</div>}{x.khac}</td>
@@ -215,7 +216,7 @@ export default function ChiTietChiTieuDA06({ du }: { du: DuLieuTH }) {
             </table>
           </div>
           <div className="px-3 py-2 text-xs text-mo">
-            Đã thực hiện: số tổ báo cáo (cộng dồn). Tỷ lệ hoàn thành = đã thực hiện / phải thực hiện của tổ; màu: xanh từ bình quân các tổ trở lên, cam từ 70% bình quân, đỏ thấp hơn. Đánh giá đạt/chưa đạt của phường theo số trên hệ thống.
+            Đã thực hiện: số tổ báo cáo (cộng dồn). Tỷ lệ hoàn thành = đã thực hiện / phải thực hiện của tổ; thanh vẽ theo thang 0–100%, vạch đứng là mức giao; màu theo mức hoàn thành: xanh đạt mức giao, cam gần đạt (từ mức tối thiểu hoặc 75% mức giao), đỏ chưa đạt. Đánh giá đạt/chưa đạt của phường theo số trên hệ thống.
             {!coGiao && ' Số phải thực hiện (≈) đang tạm phân bổ tổng số toàn phường theo số hộ, chờ cơ quan chủ trì giao số cho từng tổ ở mục Thiết lập.'}
             {!dVdT && ' Cột "Trong ngày" theo tổ tự tính khi có file của 2 ngày liên tiếp.'}
           </div>
@@ -226,10 +227,11 @@ export default function ChiTietChiTieuDA06({ du }: { du: DuLieuTH }) {
 }
 
 // Thanh tiến độ mảnh, màu theo kết quả
-function Thanh({ pt, m }: { pt: number; m: MauKQ }) {
+function Thanh({ pt, m, vach }: { pt: number; m: MauKQ; vach?: number | null }) {
   return (
-    <div className="h-1.5 min-w-[72px] flex-1 overflow-hidden rounded-full" style={ranh3D}>
-      <div className="thanh-chay h-full rounded-full" style={{ width: `${Math.max(0, Math.min(100, pt))}%`, ...thanh3D(m.nhat, m.chinh, m.dam) }} />
+    <div className="relative h-1.5 min-w-[96px] flex-1 rounded-full" style={ranh3D}>
+      <div className="thanh-chay h-full rounded-full" style={{ width: `${Math.max(pt > 0 ? 0.8 : 0, Math.min(100, pt))}%`, ...thanh3D(m.nhat, m.chinh, m.dam) }} />
+      {vach != null && <span className="absolute -top-1 h-3.5 w-px bg-[#B98A12]" style={{ left: `${Math.min(100, vach)}%` }} title={`Mức giao ${ptVN(vach, 0)}`} />}
     </div>
   );
 }
