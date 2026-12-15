@@ -77,7 +77,7 @@ export default function ChiTietChiTieuDA06({ du }: { du: DuLieuTH }) {
       <b>Nhận xét ngày {nd(dN ?? ngay)}:</b> toàn phường đạt <b>{soVN(D)}/{soVN(M)} ({ptVN(TL, 2)})</b>
       {tang != null && dT ? <>, {tang >= 0 ? 'tăng' : 'giảm'} <b>{soVN(Math.abs(tang))}</b> so với ngày {nd(dT)}</> : null}
       {mucGan ? <>; để đạt {ptVN(mucGan[0] * 100, 0)}{mucGan[1] ? ` (${mucGan[1]})` : ''} cần thêm <b>{soVN(canThem(M, D, mucGan[0]))}</b></> : <>; <b>đã đạt chỉ tiêu</b></>}.
-      {coVd && xepVd.length > 1 && <> Theo báo cáo vận động của tổ: {xepVd[0].ten} có tỷ lệ cao nhất, {xepVd[xepVd.length - 1].ten} thấp nhất.</>}
+      {coVd && xepVd.length > 1 && <> Theo báo cáo của tổ: {xepVd[0].ten} có tỷ lệ hoàn thành cao nhất, {xepVd[xepVd.length - 1].ten} thấp nhất.</>}
       {chuaBc.length > 0 && <> <b>{chuaBc.length}/{dsTo.length}</b> tổ chưa báo cáo đủ: {chuaBc.map((x) => x.ten).join(', ')}.</>}
     </>
   );
@@ -152,7 +152,7 @@ export default function ChiTietChiTieuDA06({ du }: { du: DuLieuTH }) {
 
       {/* Biểu đồ 3: xếp hạng tổ theo báo cáo vận động + bảng chi tiết */}
       {coVd && <>
-        <h3 className="m-0 text-[0.8125rem] font-extrabold uppercase tracking-wide text-do">Tổ dân phố báo cáo vận động · {nd(dVd!)}<span className="ml-2 font-semibold normal-case tracking-normal text-mo sm:hidden">(cộng dồn · trong ngày)</span></h3>
+        <h3 className="m-0 text-[0.8125rem] font-extrabold uppercase tracking-wide text-do">Kết quả theo tổ dân phố · {nd(dVd!)}<span className="ml-2 font-semibold normal-case tracking-normal text-mo sm:hidden">(đã thực hiện/phải thực hiện)</span></h3>
         {chuaBc.length > 0 && <div className="rounded-xl border border-[#FCA5A5] bg-nguy-nhat px-4 py-2.5 text-[0.8125rem] text-nguy"><b>{chuaBc.length}/{dsTo.length}</b> tổ chưa báo cáo đủ: {chuaBc.map((x) => x.ten).join(', ')}.</div>}
         <section className="overflow-hidden rounded-2xl border border-vien bg-white">
           {/* Điện thoại: danh sách gọn */}
@@ -184,7 +184,7 @@ export default function ChiTietChiTieuDA06({ du }: { du: DuLieuTH }) {
               <thead className="bg-[#FAF5F4] text-left text-[0.75rem] text-mo"><tr>
                 <th className="w-12 px-2.5 py-2.5 text-center">Hạng</th><th className="px-2.5 py-2.5">Tổ dân phố</th>
                 <th className="px-2.5 py-2.5 text-right">Phải thực hiện{!coGiao && <span className="font-normal"> (≈)</span>}</th>
-                <th className="px-2.5 py-2.5 text-right">Vận động cộng dồn</th><th className="w-[30%] px-2.5 py-2.5">Tỷ lệ vận động</th>
+                <th className="px-2.5 py-2.5 text-right">Đã thực hiện</th><th className="w-[30%] px-2.5 py-2.5">Tỷ lệ hoàn thành</th>
                 <th className="px-2.5 py-2.5 text-right">Trong ngày</th><th className="px-2.5 py-2.5 text-center">Báo cáo</th><th className="px-2.5 py-2.5">Ghi chú</th>
               </tr></thead>
               <tbody>
@@ -215,7 +215,7 @@ export default function ChiTietChiTieuDA06({ du }: { du: DuLieuTH }) {
             </table>
           </div>
           <div className="px-3 py-2 text-xs text-mo">
-            Vận động: số tổ tự báo cáo, dùng để xếp hạng tổ; đánh giá đạt/chưa đạt theo số toàn phường trên hệ thống. Tỷ lệ = vận động cộng dồn / số phải thực hiện của tổ; màu: xanh trên bình quân các tổ, cam từ 70% bình quân, đỏ thấp hơn.
+            Đã thực hiện: số tổ báo cáo (cộng dồn). Tỷ lệ hoàn thành = đã thực hiện / phải thực hiện của tổ; màu: xanh từ bình quân các tổ trở lên, cam từ 70% bình quân, đỏ thấp hơn. Đánh giá đạt/chưa đạt của phường theo số trên hệ thống.
             {!coGiao && ' Số phải thực hiện (≈) đang tạm phân bổ tổng số toàn phường theo số hộ, chờ cơ quan chủ trì giao số cho từng tổ ở mục Thiết lập.'}
             {!dVdT && ' Cột "Trong ngày" theo tổ tự tính khi có file của 2 ngày liên tiếp.'}
           </div>

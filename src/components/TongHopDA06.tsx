@@ -120,7 +120,7 @@ export default function TongHopDA06({ du, tieuDe = 'Tổng hợp kết quả cá
       {/* Vận động theo tổ */}
       {ctVd.length > 0 && <>
         <div className="flex flex-wrap items-end gap-2">
-          <h3 className="m-0 flex-1 text-[0.8125rem] font-extrabold uppercase tracking-wide text-do">Tổ dân phố báo cáo vận động (cộng dồn){dVd ? ` · ${nd(dVd)}` : ''}</h3>
+          <h3 className="m-0 flex-1 text-[0.8125rem] font-extrabold uppercase tracking-wide text-do">Kết quả theo tổ dân phố (số đã thực hiện){dVd ? ` · ${nd(dVd)}` : ''}</h3>
           <div className="flex flex-wrap gap-3 text-[11px] text-mo">{ctVd.map((t) => <span key={t.c.ma}><i className="mr-1 inline-block h-2.5 w-2.5 rounded-sm align-middle" style={{ background: t.mauSac }} />{tenNganCt(t.c.ma, t.c.ten)}</span>)}</div>
         </div>
         {thieuBc.length > 0 && <div className="rounded-xl border border-[#FCA5A5] bg-nguy-nhat px-4 py-2.5 text-[0.8125rem] text-nguy"><b>{thieuBc.length}/{dsTo.length}</b> tổ chưa báo cáo đủ: {thieuBc.map((x) => tenNganTo(x.to.ten)).join(', ')}.</div>}
@@ -150,7 +150,7 @@ export default function TongHopDA06({ du, tieuDe = 'Tổng hợp kết quả cá
               <thead className="bg-[#FAF5F4] text-left text-[0.75rem] text-mo"><tr>
                 <th className="px-2.5 py-2.5 text-center">#</th><th className="px-2.5 py-2.5">Tổ dân phố</th>
                 {ctVd.length > 1 && ctVd.map((t) => <th key={t.c.ma} className="px-2.5 py-2.5 text-right">{tenNganCt(t.c.ma, t.c.ten)}</th>)}
-                <th className="w-[220px] px-2.5 py-2.5">{ctVd.length > 1 ? 'Tổng' : 'Kết quả vận động'}</th><th className="px-2.5 py-2.5 text-right">Trong ngày</th>
+                <th className="w-[220px] px-2.5 py-2.5">{ctVd.length > 1 ? 'Tổng đã thực hiện' : 'Đã thực hiện'}</th><th className="px-2.5 py-2.5 text-right">Trong ngày</th>
                 <th className="px-2.5 py-2.5 text-center">Báo cáo</th><th className="px-2.5 py-2.5">Ghi chú</th>
               </tr></thead>
               <tbody>

@@ -34,8 +34,8 @@ export async function xuatFileKetQua(opts: {
   });
   const e1 = aoa.length;
   aoa.push([]);
-  aoa.push(['II. KẾT QUẢ VẬN ĐỘNG DO TỔ DÂN PHỐ BÁO CÁO (CỘNG DỒN)']);
-  const td2 = ['STT', 'Tổ dân phố', ...dsCt.flatMap((c) => [`${c.ma} - cộng dồn`, `${c.ma} - trong ngày`]), 'Ghi chú'];
+  aoa.push(['II. KẾT QUẢ THEO TỔ DÂN PHỐ (SỐ ĐÃ THỰC HIỆN, CỘNG DỒN)']);
+  const td2 = ['STT', 'Tổ dân phố', ...dsCt.flatMap((c) => [`${c.ma} - đã thực hiện`, `${c.ma} - trong ngày`]), 'Ghi chú'];
   aoa.push(td2);
   const r2 = aoa.length;
   [...dsTo].sort((a, b) => a.thu_tu - b.thu_tu).forEach((t, i) => {

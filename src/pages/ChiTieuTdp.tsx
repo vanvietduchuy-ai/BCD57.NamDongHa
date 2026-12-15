@@ -327,7 +327,7 @@ function NhapFile({ dsCt, dsTo, quanTri, nhapDuoc, dong, xong }: { dsCt: ChiTieu
   return (
     <HopThoai mo dong={dong} tieuDe="Nhập số liệu hàng loạt từ file Excel" rong="max-w-4xl">
       <div className="flex flex-col gap-3 text-sm">
-        <div className="text-mo">Nguồn số liệu duy nhất: <b>file KẾT QUẢ hằng ngày</b> — số toàn phường trên hệ thống (dòng "được X/Y"), kết quả vận động cộng dồn của 16 tổ, số tăng trong ngày và ghi chú. Mỗi ngày nhập một file; nhập lại cùng ngày sẽ ghi đè.</div>
+        <div className="text-mo">Nguồn số liệu duy nhất: <b>file KẾT QUẢ hằng ngày</b> — số toàn phường trên hệ thống (dòng "được X/Y"), số đã thực hiện (cộng dồn) của 16 tổ, số tăng trong ngày và ghi chú. Mỗi ngày nhập một file; nhập lại cùng ngày sẽ ghi đè.</div>
         <label onDragOver={(e) => { e.preventDefault(); setKeo(true); }} onDragLeave={() => setKeo(false)} onDrop={(e) => { e.preventDefault(); setKeo(false); void doc(e.dataTransfer.files[0]); }}
           className={cx('flex cursor-pointer flex-col items-center gap-1 rounded-2xl border-2 border-dashed px-4 py-6 text-center', keo ? 'border-do bg-do/5' : 'border-vien-2 bg-nen-2')}>
           <Upload className="h-6 w-6 text-do" />
@@ -352,7 +352,7 @@ function NhapFile({ dsCt, dsTo, quanTri, nhapDuoc, dong, xong }: { dsCt: ChiTieu
             </table>
           </div>
           {kqVd.canhBao.map((c) => <div key={c} className="text-xs text-nguy">{c}</div>)}
-          <div className="text-xs text-mo">Số toàn phường là số chính để đánh giá đạt/chưa đạt; số theo tổ là <b>kết quả vận động tổ báo cáo</b>, dùng để xếp hạng tổ.</div>
+          <div className="text-xs text-mo">Số toàn phường là số chính để đánh giá đạt/chưa đạt; số theo tổ là <b>số đã thực hiện do tổ báo cáo</b>, dùng để xếp hạng tổ.</div>
         </>}
         {loi && <div className="rounded-xl bg-nguy-nhat px-3 py-2 text-nguy">{loi}</div>}
         <div className="flex justify-end gap-2"><Nut onClick={dong}>Huỷ</Nut><Nut kieu="chinh" icon={<Save className="h-4 w-4" />} dangChay={dang} disabled={!coGhi || !ngayN} onClick={luuVd}>Lưu số liệu{ngayN ? ` ngày ${nd(ngayN)}` : ''}</Nut></div>
