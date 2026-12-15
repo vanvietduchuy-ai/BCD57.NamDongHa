@@ -12,8 +12,18 @@ export const soVN = (n: number) => n.toLocaleString('de-DE');
 export const ptVN = (n: number, le = 1) => n.toFixed(le).replace('.', ',') + '%';
 export const tenNganTo = (t: string) => t.replace(/^Tổ dân phố /, 'TDP ');
 // Tên ngắn thống nhất của chỉ tiêu (dùng cho nút chọn, chú giải, tiêu đề cột); tên đầy đủ dùng ở tiêu đề thẻ
-const TEN_NGAN: Record<string, string> = { ASXH: 'Tài khoản ASXH', BHYT: 'Thẻ BHYT vào VNeID', QTS: 'QUANGTRI-S', SSK: 'Sổ sức khoẻ điện tử' };
+const TEN_NGAN: Record<string, string> = { ASXH: 'Tài khoản ASXH', BHYT: 'Thẻ BHYT vào VNeID', QTS: 'QUANGTRI-S', SSK: 'Sổ sức khoẻ điện tử', DDSN: 'Định danh số nhà' };
 export const tenNganCt = (ma: string, ten: string) => TEN_NGAN[ma] ?? ten.replace(/^Tích hợp /, '').replace(/^Cài đặt, đăng ký /, '').replace(/^./, (x) => x.toUpperCase());
+
+// Tách ghi chú của tổ: tình trạng báo cáo ("Chưa có báo cáo ngày 07-08-09/12" → thiếu 3 ngày) và nội dung còn lại
+export function tachGhiChu(ghi: string | null | undefined) {
+  if (!ghi) return { thieu: 0, ngayThieu: null as string | null, khac: null as string | null };
+  const m = ghi.match(/chưa có báo cáo(?: ngày)?\s*([\d\-–,\s]+)\/(\d{1,2})/i);
+  if (!m) return { thieu: /chưa có báo cáo/i.test(ghi) ? 1 : 0, ngayThieu: null, khac: /chưa có báo cáo/i.test(ghi) ? null : ghi.trim() };
+  const ngay = m[1].split(/[-–,\s]+/).filter(Boolean);
+  const khac = ghi.replace(m[0], '').replace(/^[\s;,.]+|[\s;,.]+$/g, '');
+  return { thieu: ngay.length, ngayThieu: `${ngay.join(', ')}/${m[2]}`, khac: khac || null };
+}
 
 // Bề rộng thật của khung chứa biểu đồ (để chữ trong SVG giữ đúng cỡ trên điện thoại)
 export function useBeRong<T extends HTMLElement>(macDinh = 760) {
@@ -34,15 +44,31 @@ export function mucMau(tl: number, nguong: number, tb: number) {
   return { chu: 'text-nguy', nen: 'bg-nguy', nhat: 'bg-nguy-nhat', vien: 'border-[#FCA5A5]', hex: '#B91C1C' };
 }
 
-// Vòng tỷ lệ có hiệu ứng vẽ dần
-export function VongTyLe({ tl, mau = '#8E1B22', nen = '#F1E7E4', co = 132, day = 14, children }: { tl: number; mau?: string; nen?: string; co?: number; day?: number; children?: React.ReactNode }) {
+// Màu theo kết quả hoàn thành so với mức giao: đạt – gần đạt (≥ tối thiểu hoặc ≥ 75% mức giao) – chưa đạt
+export type MauKQ = { chinh: string; dam: string; nhat: string; nen: string; nhan: string };
+export const MAU_KQ = {
+  dat: { chinh: '#16A34A', dam: '#0F7A37', nhat: '#4ADE80', nen: '#DCFCE7', nhan: 'Đạt' },
+  gan: { chinh: '#E08A12', dam: '#B45309', nhat: '#FBBF24', nen: '#FEF3C7', nhan: 'Gần đạt' },
+  chua: { chinh: '#C8323A', dam: '#8E1B22', nhat: '#F87171', nen: '#FEE2E2', nhan: 'Chưa đạt' },
+} satisfies Record<string, MauKQ>;
+export function mauKetQua(tl: number, muc: number, toiThieu?: number | null): MauKQ {
+  if (tl >= muc) return MAU_KQ.dat;
+  if (tl >= (toiThieu ?? muc * 0.75)) return MAU_KQ.gan;
+  return MAU_KQ.chua;
+}
+
+// Vòng tỷ lệ có hiệu ứng vẽ dần, tô chuyển màu và đổ bóng
+let soVong = 0;
+export function VongTyLe({ tl, mau = '#8E1B22', mau2, nen = '#F1E7E4', co = 132, day = 14, bong = true, children }: { tl: number; mau?: string; mau2?: string; nen?: string; co?: number; day?: number; bong?: boolean; children?: React.ReactNode }) {
+  const [id] = useState(() => `vong${++soVong}`);
   const r = (co - day) / 2, cv = 2 * Math.PI * r;
   const phan = Math.max(0, Math.min(1, tl / 100));
   return (
-    <div className="relative shrink-0" style={{ width: co, height: co }}>
+    <div className="relative shrink-0" style={{ width: co, height: co, filter: bong ? `drop-shadow(0 6px 14px ${mau}40)` : undefined }}>
       <svg width={co} height={co} viewBox={`0 0 ${co} ${co}`} className="-rotate-90">
+        <defs><linearGradient id={id} x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor={mau2 ?? mau} /><stop offset="100%" stopColor={mau} /></linearGradient></defs>
         <circle cx={co / 2} cy={co / 2} r={r} fill="none" stroke={nen} strokeWidth={day} />
-        <circle cx={co / 2} cy={co / 2} r={r} fill="none" stroke={mau} strokeWidth={day} strokeLinecap="round"
+        <circle cx={co / 2} cy={co / 2} r={r} fill="none" stroke={`url(#${id})`} strokeWidth={day} strokeLinecap="round"
           strokeDasharray={`${cv * phan} ${cv}`} className="ve-vong" style={{ ['--chu-vi' as string]: `${cv * phan}` }} />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">{children}</div>
@@ -84,15 +110,16 @@ export function TomTatDA06() {
       <div className="xep-hang grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {data.map(({ ct, ngay, nay, truoc }) => {
           const dat = nay.tl >= ct.nguong * 100;
+          const mk = mauKetQua(nay.tl, ct.nguong * 100);
           const tang = truoc ? nay.l - truoc.l : null;
           return (
             <Link key={ct.ma} to={`/chi-tieu-de-an-06?ct=${ct.ma}`} className="the-noi flex min-w-0 items-center gap-3 rounded-2xl border border-vien bg-gradient-to-br from-white to-nen-2 p-3.5 hover:border-do/40">
-              <VongTyLe tl={nay.tl} mau={dat ? '#16A34A' : '#8E1B22'} co={84} day={10}>
+              <VongTyLe tl={nay.tl} mau={mk.chinh} mau2={mk.nhat} nen={mk.nen} co={84} day={10}>
                 <span className="so text-[1rem] font-extrabold leading-none">{ptVN(nay.tl)}</span>
               </VongTyLe>
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <div className="flex items-start gap-2"><span className="min-w-0 flex-1 text-[0.875rem] font-bold leading-snug">{tenNganCt(ct.ma, ct.ten)}</span>
-                  <span className={cx('shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold', dat ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-nguy-nhat text-nguy')}>{dat ? 'Đạt' : 'Chưa đạt'}</span></div>
+                  <span className="shrink-0 rounded-md px-1.5 py-0.5 text-[10px] font-bold" style={{ background: mk.nen, color: mk.dam }}>{dat ? 'Đạt' : mk.nhan}</span></div>
                 <span className="so text-xs text-mo"><b className="text-den">{soVN(nay.l)}</b> / {soVN(nay.m)} · chỉ tiêu {ptVN(ct.nguong * 100, 0)}</span>
                 <span className="text-[11px] text-mo">Ngày {dinhNgay(ngay)}{tang != null && <b className={cx('ml-1.5', tang > 0 ? 'text-[#15803D]' : tang < 0 ? 'text-nguy' : 'text-mo')}>{tang > 0 ? '▲' : tang < 0 ? '▼' : '—'} {soVN(Math.abs(tang))}</b>}</span>
               </div>

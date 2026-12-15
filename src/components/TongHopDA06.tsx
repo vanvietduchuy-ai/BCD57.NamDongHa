@@ -1,15 +1,16 @@
 // Trang "Tổng hợp các chỉ tiêu Đề án 06": dùng chung cho trang trong hệ thống và trang theo dõi nhanh.
 import { useEffect, useMemo, useState } from 'react';
 import { ngay as nd } from '../lib/dinhDang';
-import { ptVN, soVN, tenNganCt, tenNganTo, useBeRong, VongTyLe } from './ChiTieuDA06';
+import { mauKetQua, ptVN, soVN, tachGhiChu, tenNganCt, tenNganTo, useBeRong, VongTyLe } from './ChiTieuDA06';
 import { cx } from './ui';
 
 export type THCt = { ma: string; ten: string; nguong: number; nguong_toi_thieu?: number | null };
-export type THTo = { ma: string; ten: string; thu_tu: number; vi_do?: number | null; kinh_do?: number | null };
+export type THTo = { ma: string; ten: string; thu_tu: number; so_ho?: number | null; vi_do?: number | null; kinh_do?: number | null };
 export type THTinh = { chi_tieu: string; ngay: string; mau_so: number | null; da_lam: number | null; vd_tang_ngay?: number | null };
 export type THVd = { chi_tieu: string; ngay: string; to_dan_pho: string; so_luong: number };
 export type THGhi = { ngay: string; to_dan_pho: string; ghi_chu: string };
-export type DuLieuTH = { dsCt: THCt[]; dsTo: THTo[]; tinh: THTinh[]; vanDong: THVd[]; ghiChu: THGhi[] };
+export type THGiao = { chi_tieu: string; to_dan_pho: string; so_phai: number };
+export type DuLieuTH = { dsCt: THCt[]; dsTo: THTo[]; tinh: THTinh[]; vanDong: THVd[]; ghiChu: THGhi[]; giao?: THGiao[] };
 
 const MAU_CT = ['#8E1B22', '#1E6FC4', '#D97706', '#15803D', '#7C3AED', '#0E7490'];
 const viecCan = (mau: number, da: number, muc: number) => Math.max(0, Math.ceil(mau * muc - da));
@@ -51,10 +52,13 @@ export default function TongHopDA06({ du, tieuDe = 'Tổng hợp kết quả cá
     ctVd.forEach((t) => { theo[t.c.ma] = vdNgay.find((v) => v.chi_tieu === t.c.ma && v.to_dan_pho === to.ma)?.so_luong ?? 0; });
     const tongTruoc = dVdT ? ctVd.reduce((a, t) => a + (vdTruoc.find((v) => v.chi_tieu === t.c.ma && v.to_dan_pho === to.ma)?.so_luong ?? 0), 0) : null;
     const tong = Object.values(theo).reduce((a, b) => a + b, 0);
-    return { to, theo, tong, ngayTang: tongTruoc != null ? tong - tongTruoc : null, ghi: ghiNgay.get(to.ma) ?? null };
+    return { to, theo, tong, ngayTang: tongTruoc != null ? tong - tongTruoc : null, ghi: ghiNgay.get(to.ma) ?? null, ...tachGhiChu(ghiNgay.get(to.ma)) };
   });
   const maxTong = Math.max(1, ...bangVd.map((x) => x.tong));
-  const thieuBc = bangVd.filter((x) => x.ghi && /chưa có báo cáo/i.test(x.ghi));
+  const thieuBc = bangVd.filter((x) => x.thieu > 0);
+  const chipBc = (x: (typeof bangVd)[number]) => x.thieu
+    ? <span className="inline-block whitespace-nowrap rounded-md bg-nguy-nhat px-1.5 py-0.5 text-[11px] font-bold text-nguy" title={x.ngayThieu ? `Chưa báo cáo ngày ${x.ngayThieu}` : undefined}>Thiếu {x.thieu} ngày</span>
+    : <span className="inline-block whitespace-nowrap rounded-md bg-[#DCFCE7] px-1.5 py-0.5 text-[11px] font-bold text-[#15803D]">Đủ</span>;
 
   return (
     <div className="flex flex-col gap-4">
@@ -76,17 +80,18 @@ export default function TongHopDA06({ du, tieuDe = 'Tổng hợp kết quả cá
             const { mau, da } = t.nay!;
             const muc = t.c.nguong, toiThieu = t.c.nguong_toi_thieu ?? null, tl = t.tl!;
             const dat = tl >= muc * 100;
+            const mk = mauKetQua(tl, muc * 100, toiThieu != null ? toiThieu * 100 : null);
             const cacMuc = [...(toiThieu != null ? [[toiThieu, 'tối thiểu']] : []), [muc, 'chỉ tiêu'], ...(muc < 1 ? [[1, '']] : [])] as [number, string][];
             return (
               <div key={t.c.ma} className={cx('flex flex-col gap-3 rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-sm', dsCt.length === 1 && 'sm:flex-row sm:items-center sm:gap-6')}>
                 <div className="flex items-center gap-4">
-                  <VongTyLe tl={tl} mau={dat ? '#86EFAC' : '#F5C542'} nen="rgba(255,255,255,.16)" co={dsCt.length === 1 ? 128 : 96} day={dsCt.length === 1 ? 14 : 11}>
+                  <VongTyLe tl={tl} mau={mk.nhat} mau2="#FFFFFF" nen="rgba(255,255,255,.16)" co={dsCt.length === 1 ? 128 : 96} day={dsCt.length === 1 ? 14 : 11}>
                     <span className={cx('so font-extrabold leading-none', dsCt.length === 1 ? 'text-[1.5rem]' : 'text-[1.0625rem]')}>{ptVN(tl)}</span>
                   </VongTyLe>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start gap-2">
                       <div className="min-w-0 flex-1 text-[0.9375rem] font-bold leading-snug">{dsCt.length > 1 ? tenNganCt(t.c.ma, t.c.ten) : 'Toàn phường (hệ thống)'}</div>
-                      <span className={cx('shrink-0 rounded-lg px-2 py-0.5 text-[11px] font-bold', dat ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-white text-nguy')}>{dat ? 'Đạt' : 'Chưa đạt'}</span>
+                      <span className="shrink-0 rounded-lg px-2 py-0.5 text-[11px] font-bold shadow-sm" style={{ background: mk.nen, color: mk.dam }}>{dat ? 'Đạt' : mk.nhan}</span>
                     </div>
                     <div className="so mt-1 text-[0.875rem] text-[#F6DCD8]"><b className="text-white">{soVN(da)}</b> / {soVN(mau)}</div>
                     <div className="mt-0.5 text-[11px] text-[#F0C9C4]">Ngày {nd(t.dN!)}{t.tang != null && <b className={cx('ml-1.5', t.tang >= 0 ? 'text-[#BBF7D0]' : 'text-[#FECACA]')}>{t.tang >= 0 ? '▲' : '▼'} {soVN(Math.abs(t.tang))} so với {nd(t.dT!).slice(0, 5)}</b>}</div>
@@ -94,7 +99,7 @@ export default function TongHopDA06({ du, tieuDe = 'Tổng hợp kết quả cá
                 </div>
                 <div className="flex min-w-0 flex-1 flex-col gap-2">
                   <div className="relative h-2.5 rounded-full bg-white/15">
-                    <div className="thanh-chay h-full rounded-full" style={{ width: `${Math.min(100, tl)}%`, background: dat ? '#86EFAC' : '#F5C542' }} />
+                    <div className="thanh-chay h-full rounded-full" style={{ width: `${Math.min(100, tl)}%`, background: `linear-gradient(90deg, ${mk.chinh}, ${mk.nhat})`, boxShadow: `0 0 10px ${mk.nhat}99` }} />
                     <span className="absolute -top-1 h-[18px] w-0.5 bg-white" style={{ left: `${muc * 100}%` }} title={`Chỉ tiêu ${ptVN(muc * 100, 0)}`} />
                     {toiThieu != null && <span className="absolute -top-1 h-[18px] border-l-2 border-dotted border-white/70" style={{ left: `${toiThieu * 100}%` }} title={`Tối thiểu ${ptVN(toiThieu * 100, 0)}`} />}
                   </div>
@@ -131,24 +136,28 @@ export default function TongHopDA06({ du, tieuDe = 'Tổng hợp kết quả cá
                 </div>
                 <div className="ml-7 flex h-2 overflow-hidden rounded-full bg-[#F1ECEA]">{ctVd.map((t) => <div key={t.c.ma} className="thanh-chay h-full" style={{ width: `${((x.theo[t.c.ma] ?? 0) / maxTong) * 100}%`, background: t.mauSac }} />)}</div>
                 {ctVd.length > 1 && <div className="ml-7 flex flex-wrap gap-x-3 text-[11px] text-mo">{ctVd.map((t) => <span key={t.c.ma}><i className="mr-1 inline-block h-2 w-2 rounded-sm align-middle" style={{ background: t.mauSac }} />{soVN(x.theo[t.c.ma] ?? 0)}</span>)}</div>}
-                {x.ghi && <div className={cx('ml-7 text-xs', /chưa có báo cáo/i.test(x.ghi) ? 'font-semibold text-nguy' : 'text-mo')}>{x.ghi}</div>}
+                <div className="ml-7 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-mo">
+                  {chipBc(x)}
+                </div>
+                {(x.ngayThieu || x.khac) && <div className="ml-7 text-xs text-mo">{x.ngayThieu && <span className="text-nguy">Chưa báo cáo ngày {x.ngayThieu}</span>}{x.ngayThieu && x.khac ? ' · ' : ''}{x.khac}</div>}
               </div>
             ))}
             <div className="flex items-center gap-2 bg-[#FAF5F4] px-3 py-2.5 text-[0.875rem] font-extrabold text-do"><span className="flex-1 pl-7">Tổng cộng</span><span className="so">{soVN(bangVd.reduce((a, x) => a + x.tong, 0))}</span></div>
           </div>
           <div className="hidden overflow-x-auto sm:block">
-            <table className="w-full min-w-[760px] text-[0.8125rem]">
+            <table className="w-full min-w-[860px] text-[0.8125rem]">
               <thead className="bg-[#FAF5F4] text-left text-[0.75rem] text-mo"><tr>
-                <th className="px-3 py-2.5 text-center">#</th><th className="px-3 py-2.5">Tổ dân phố</th>
-                {ctVd.length > 1 && ctVd.map((t) => <th key={t.c.ma} className="px-3 py-2.5 text-right">{tenNganCt(t.c.ma, t.c.ten)}</th>)}
-                <th className="w-[300px] px-3 py-2.5">{ctVd.length > 1 ? 'Tổng' : 'Kết quả vận động'}</th><th className="px-3 py-2.5 text-right">Trong ngày</th><th className="px-3 py-2.5">Ghi chú</th>
+                <th className="px-2.5 py-2.5 text-center">#</th><th className="px-2.5 py-2.5">Tổ dân phố</th>
+                {ctVd.length > 1 && ctVd.map((t) => <th key={t.c.ma} className="px-2.5 py-2.5 text-right">{tenNganCt(t.c.ma, t.c.ten)}</th>)}
+                <th className="w-[220px] px-2.5 py-2.5">{ctVd.length > 1 ? 'Tổng' : 'Kết quả vận động'}</th><th className="px-2.5 py-2.5 text-right">Trong ngày</th>
+                <th className="px-2.5 py-2.5 text-center">Báo cáo</th><th className="px-2.5 py-2.5">Ghi chú</th>
               </tr></thead>
               <tbody>
                 {[...bangVd].sort((a, b) => b.tong - a.tong).map((x, i) => (
                   <tr key={x.to.ma} className="border-t border-vien">
-                    <td className="px-3 py-2 text-center text-mo">{i + 1}</td>
-                    <td className="whitespace-nowrap px-3 py-2 font-bold text-do">{tenNganTo(x.to.ten)}</td>
-                    {ctVd.length > 1 && ctVd.map((t) => <td key={t.c.ma} className="so px-3 py-2 text-right">{soVN(x.theo[t.c.ma] ?? 0)}</td>)}
+                    <td className="px-2.5 py-2 text-center text-mo">{i + 1}</td>
+                    <td className="whitespace-nowrap px-2.5 py-2 font-bold text-do">{tenNganTo(x.to.ten)}</td>
+                    {ctVd.length > 1 && ctVd.map((t) => <td key={t.c.ma} className="so px-2.5 py-2 text-right">{soVN(x.theo[t.c.ma] ?? 0)}</td>)}
                     <td className="px-3 py-2">
                       <div className="flex items-center gap-2">
                         <div className="flex h-2.5 flex-1 overflow-hidden rounded-full bg-[#F1ECEA]">
@@ -158,15 +167,17 @@ export default function TongHopDA06({ du, tieuDe = 'Tổng hợp kết quả cá
                       </div>
                     </td>
                     <td className={cx('so px-3 py-2 text-right font-semibold', x.ngayTang == null ? 'text-mo' : x.ngayTang > 0 ? 'text-[#1E9E5A]' : 'text-nguy')}>{x.ngayTang == null ? '—' : (x.ngayTang > 0 ? '+' : '') + soVN(x.ngayTang)}</td>
-                    <td className={cx('min-w-[200px] px-3 py-2 text-xs', x.ghi && /chưa có báo cáo/i.test(x.ghi) ? 'font-semibold text-nguy' : 'text-mo')}>{x.ghi ?? ''}</td>
+                    <td className="px-2.5 py-2 text-center">{chipBc(x)}</td>
+                    <td className="min-w-[170px] px-2.5 py-2 text-xs text-mo">{x.ngayThieu && <div className="text-nguy">Chưa BC ngày {x.ngayThieu}</div>}{x.khac}</td>
                   </tr>
                 ))}
               </tbody>
               <tfoot><tr className="border-t border-vien bg-[#FAF5F4] font-extrabold text-do">
-                <td /><td className="px-3 py-2.5">Tổng cộng</td>
+                <td /><td className="px-2.5 py-2.5">Tổng cộng</td>
                 {ctVd.length > 1 && ctVd.map((t) => <td key={t.c.ma} className="so px-3 py-2.5 text-right">{soVN(bangVd.reduce((a, x) => a + (x.theo[t.c.ma] ?? 0), 0))}</td>)}
                 <td className="so px-3 py-2.5">{soVN(bangVd.reduce((a, x) => a + x.tong, 0))}</td>
-                <td className="so px-3 py-2.5 text-right">{(() => { const t = ctVd.reduce((a, c) => a + (tinh.find((x) => x.chi_tieu === c.c.ma && x.ngay === dVd)?.vd_tang_ngay ?? NaN), 0); return Number.isFinite(t) ? '+' + soVN(t) : dVdT ? '+' + soVN(bangVd.reduce((a, x) => a + (x.ngayTang ?? 0), 0)) : '—'; })()}</td><td />
+                <td className="so px-3 py-2.5 text-right">{(() => { const t = ctVd.reduce((a, c) => a + (tinh.find((x) => x.chi_tieu === c.c.ma && x.ngay === dVd)?.vd_tang_ngay ?? NaN), 0); return Number.isFinite(t) ? '+' + soVN(t) : dVdT ? '+' + soVN(bangVd.reduce((a, x) => a + (x.ngayTang ?? 0), 0)) : '—'; })()}</td>
+                <td className="px-2.5 py-2.5 text-center text-xs">{bangVd.length - thieuBc.length}/{bangVd.length} đủ</td><td />
               </tr></tfoot>
             </table>
           </div>
@@ -195,7 +206,7 @@ function XuHuongNhieu({ the, cacNgay, toanPhuong }: { the: { c: THCt; mauSac: st
         {[0, 25, 50, 75, 100].map((v) => <g key={v}><line x1={L0} x2={W - R} y1={Y(v)} y2={Y(v)} stroke="#EDE9E1" /><text x={L0 - 6} y={Y(v) + 4} textAnchor="end" fontSize="11" fill="#5B6170">{v}%</text></g>)}
         {duong.map((x) => <g key={x.c.ma}>
           <line x1={L0} x2={W - R} y1={Y(x.c.nguong * 100)} y2={Y(x.c.nguong * 100)} stroke={x.mauSac} strokeOpacity=".35" strokeDasharray="5 5" />
-          <polyline fill="none" stroke={x.mauSac} strokeWidth="3" points={x.diem.map((p) => `${X(p.d)},${Y(p.tl)}`).join(' ')} />
+          <polyline fill="none" stroke={x.mauSac} strokeWidth="3" strokeLinejoin="round" style={{ filter: `drop-shadow(0 3px 4px ${x.mauSac}66)` }} points={x.diem.map((p) => `${X(p.d)},${Y(p.tl)}`).join(' ')} />
           {x.diem.map((p) => <circle key={p.d} cx={X(p.d)} cy={Y(p.tl)} r="4" fill="#fff" stroke={x.mauSac} strokeWidth="2"><title>{`${nd(p.d)}: ${ptVN(p.tl, 2)}`}</title></circle>)}
           <text x={X(x.diem[x.diem.length - 1].d) + 8} y={Y(x.diem[x.diem.length - 1].tl) + 4} fontSize="12" fontWeight="700" fill={x.mauSac}>{ptVN(x.diem[x.diem.length - 1].tl)}</text>
         </g>)}

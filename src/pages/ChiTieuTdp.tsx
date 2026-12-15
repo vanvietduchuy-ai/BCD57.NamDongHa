@@ -5,7 +5,7 @@ import { loiDe, supabase } from '../lib/supabase';
 import { kq, useDuLieu } from '../lib/useDuLieu';
 import { homNayVN, ngay as dinhNgay } from '../lib/dinhDang';
 import { docFileKetQua, xuatFileKetQua, type KetQuaVanDong } from '../lib/fileChiTieuTdp';
-import TongHopDA06, { type THGhi, type THTinh, type THVd } from '../components/TongHopDA06';
+import TongHopDA06, { type THGhi, type THGiao, type THTinh, type THVd } from '../components/TongHopDA06';
 import ChiTietChiTieuDA06 from '../components/ChiTietChiTieuDA06';
 import { Chip, cx, DangTai, HopLoi, HopThoai, lopO, Nut, O, The, TieuDeTrang } from '../components/ui';
 
@@ -42,12 +42,13 @@ export default function ChiTieuTdp() {
 
   // Một nguồn số liệu duy nhất: file kết quả hằng ngày (số toàn phường trên hệ thống + kết quả vận động tổ báo cáo)
   const th = useDuLieu(async () => {
-    const [b, c, d] = await Promise.all([
+    const [b, c, d, e] = await Promise.all([
       supabase.from('ct_tdp_tinh').select('chi_tieu, ngay, mau_so, da_lam, vd_tang_ngay'),
       supabase.from('ct_tdp_van_dong').select('chi_tieu, ngay, to_dan_pho, so_luong'),
       supabase.from('ct_tdp_ghi_chu').select('ngay, to_dan_pho, ghi_chu'),
+      supabase.from('ct_tdp_giao').select('chi_tieu, to_dan_pho, so_phai'),
     ]);
-    return { tinh: kq(b) as THTinh[], vanDong: (c.error ? [] : c.data) as THVd[], ghiChu: (d.error ? [] : d.data) as THGhi[] };
+    return { tinh: kq(b) as THTinh[], vanDong: (c.error ? [] : c.data) as THVd[], ghiChu: (d.error ? [] : d.data) as THGhi[], giao: (e.error ? [] : e.data) as THGiao[] };
   }, []);
   const ngayMoi = useMemo(() => [...new Set([...(th.data?.tinh ?? []).map((x) => x.ngay), ...(th.data?.vanDong ?? []).map((x) => x.ngay)])].sort().pop() ?? '', [th.data]);
 
@@ -125,16 +126,17 @@ export default function ChiTieuTdp() {
         <TongHopDA06 du={{ dsCt: dsCt.filter((c) => c.hoat_dong), dsTo, ...th.data }} />
       ))}
       {ct && tab === 'tong_quan' && (th.loi ? <HopLoi loi={th.loi} taiLai={th.taiLai} /> : !th.data ? <DangTai /> : (
-        <ChiTietChiTieuDA06 key={ct.ma} du={{ dsCt: [ct], dsTo, tinh: th.data.tinh.filter((x) => x.chi_tieu === ct.ma), vanDong: th.data.vanDong.filter((x) => x.chi_tieu === ct.ma), ghiChu: th.data.ghiChu }} />
+        <ChiTietChiTieuDA06 key={ct.ma} du={{ dsCt: [ct], dsTo, tinh: th.data.tinh.filter((x) => x.chi_tieu === ct.ma), vanDong: th.data.vanDong.filter((x) => x.chi_tieu === ct.ma), ghiChu: th.data.ghiChu, giao: th.data.giao.filter((x) => x.chi_tieu === ct.ma) }} />
       ))}
-      {tab === 'thiet_lap' && laQuanTri(hoSo) && <ThietLap dsCt={nen.data?.ct ?? []} dsTo={dsTo} dv={dv} taiLai={nen.taiLai} />}
+      {tab === 'thiet_lap' && laQuanTri(hoSo) && <ThietLap dsCt={nen.data?.ct ?? []} dsTo={dsTo} dv={dv} taiLai={nen.taiLai} giao={th.data?.giao ?? []} tongHeThong={(ma) => { const r = (th.data?.tinh ?? []).filter((x) => x.chi_tieu === ma && x.mau_so).sort((a, b) => b.ngay.localeCompare(a.ngay))[0]; return r?.mau_so ?? null; }} nhapDuoc={nhapDuoc} taiLaiGiao={th.taiLai} />}
       {!dsCt.length && <The className="p-5 text-sm text-mo">Chưa có chỉ tiêu nào. Cơ quan Thường trực thêm chỉ tiêu ở thẻ Thiết lập.</The>}
     </>
   );
 }
 
 // ===== Thiết lập (Cơ quan Thường trực) =====
-function ThietLap({ dsCt, dsTo, dv, taiLai }: { dsCt: ChiTieu[]; dsTo: To[]; dv: DonVi[]; taiLai: () => Promise<void> }) {
+function ThietLap({ dsCt, dsTo, dv, taiLai, giao, tongHeThong, nhapDuoc, taiLaiGiao }: { dsCt: ChiTieu[]; dsTo: To[]; dv: DonVi[]; taiLai: () => Promise<void>; giao: THGiao[]; tongHeThong: (ma: string) => number | null; nhapDuoc: (c: ChiTieu) => boolean; taiLaiGiao: () => Promise<void> }) {
+  const [giaoCt, setGiaoCt] = useState<ChiTieu | null>(null);
   const [sua, setSua] = useState<Partial<ChiTieu> & { moi?: boolean } | null>(null);
   const [suaTo, setSuaTo] = useState<To | null>(null);
   const [dang, setDang] = useState(false);
@@ -168,7 +170,9 @@ function ThietLap({ dsCt, dsTo, dv, taiLai }: { dsCt: ChiTieu[]; dsTo: To[]; dv:
               <td className={cx('px-3 py-2.5 font-semibold', c.chu_tri_id ? 'text-do' : 'text-nguy')}>{tenDv(c.chu_tri_id)}</td>
               <td className="so px-3 py-2.5 text-right">{pt(c.nguong * 100, 0)}</td>
               <td className="px-3 py-2.5">{c.hoat_dong ? <Chip nen="bg-[#DCFCE7]" chu="text-[#15803D]">Đang theo dõi</Chip> : <Chip>Tạm ẩn</Chip>}</td>
-              <td className="px-3 py-2.5 text-right"><Nut icon={<Pencil className="h-4 w-4" />} onClick={() => setSua({ ...c })}>Sửa</Nut></td>
+              <td className="px-3 py-2.5 text-right"><div className="flex justify-end gap-1.5">
+                {nhapDuoc(c) && <Nut onClick={() => setGiaoCt(c)} title="Số phải thực hiện của từng tổ dân phố">Giao cho tổ{giao.some((g) => g.chi_tieu === c.ma) ? ' ✓' : ''}</Nut>}
+                <Nut icon={<Pencil className="h-4 w-4" />} onClick={() => setSua({ ...c })}>Sửa</Nut></div></td>
             </tr>
           ))}</tbody>
         </table>
@@ -207,6 +211,7 @@ function ThietLap({ dsCt, dsTo, dv, taiLai }: { dsCt: ChiTieu[]; dsTo: To[]; dv:
           <div className="flex justify-end gap-2"><Nut onClick={() => setSua(null)}>Huỷ</Nut><Nut kieu="chinh" dangChay={dang} onClick={luuCt} disabled={!sua.ma || !sua.ten}>Lưu</Nut></div>
         </div>}
       </HopThoai>
+      {giaoCt && <GiaoTo ct={giaoCt} dsTo={dsTo} giao={giao.filter((g) => g.chi_tieu === giaoCt.ma)} tong={tongHeThong(giaoCt.ma)} dong={() => setGiaoCt(null)} xong={async () => { setGiaoCt(null); await taiLaiGiao(); }} />}
       <HopThoai mo={!!suaTo} dong={() => setSuaTo(null)} tieuDe="Sửa tổ dân phố">
         {suaTo && <div className="flex flex-col gap-3">
           <O nhan="Tên"><input className={lopO} value={suaTo.ten} onChange={(e) => setSuaTo({ ...suaTo, ten: e.target.value })} /></O>
@@ -220,11 +225,58 @@ function ThietLap({ dsCt, dsTo, dv, taiLai }: { dsCt: ChiTieu[]; dsTo: To[]; dv:
   );
 }
 
+// ===== Giao số phải thực hiện cho từng tổ dân phố =====
+function GiaoTo({ ct, dsTo, giao, tong, dong, xong }: { ct: ChiTieu; dsTo: To[]; giao: THGiao[]; tong: number | null; dong: () => void; xong: () => Promise<void> }) {
+  const [o, setO] = useState<Record<string, string>>(() => Object.fromEntries(dsTo.map((t) => [t.ma, String(giao.find((g) => g.to_dan_pho === t.ma)?.so_phai ?? '')])));
+  const [dang, setDang] = useState(false);
+  const [loi, setLoi] = useState<string | null>(null);
+  const tongHo = dsTo.reduce((a, t) => a + t.so_ho, 0);
+  const cong = dsTo.reduce((a, t) => a + Number(o[t.ma] || 0), 0);
+  const theoHo = () => {
+    if (!tong) return;
+    const tho = dsTo.map((t) => ({ ma: t.ma, v: (tong * t.so_ho) / tongHo }));
+    const tron = tho.map((x) => ({ ...x, n: Math.floor(x.v) }));
+    let du = tong - tron.reduce((a, x) => a + x.n, 0);
+    [...tron].sort((a, b) => (b.v - b.n) - (a.v - a.n)).forEach((x) => { if (du > 0) { x.n++; du--; } });
+    setO(Object.fromEntries(tron.map((x) => [x.ma, String(x.n)])));
+  };
+  const luu = async () => {
+    setDang(true); setLoi(null);
+    try {
+      const { error } = await supabase.rpc('luu_ct_tdp_giao', { p_chi_tieu: ct.ma, p_dong: dsTo.map((t) => ({ to_dan_pho: t.ma, so_phai: o[t.ma] ?? '' })) });
+      if (error) throw error; await xong();
+    } catch (e) { setLoi(loiDe(e)); } finally { setDang(false); }
+  };
+  return (
+    <HopThoai mo dong={dong} tieuDe={`Giao số phải thực hiện cho tổ · ${ct.ten}`} rong="max-w-2xl">
+      <div className="flex flex-col gap-3 text-sm">
+        <div className="text-mo">Số người mỗi tổ dân phố phải thực hiện. Bảng tổ dân phố dùng số này để tính tỷ lệ của tổ; để trống thì web tạm phân bổ theo số hộ.</div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Nut onClick={theoHo} disabled={!tong}>Điền theo số hộ{tong ? ` (tổng ${so(tong)})` : ''}</Nut>
+          <Nut onClick={() => setO(Object.fromEntries(dsTo.map((t) => [t.ma, ''])))}>Xoá hết</Nut>
+          <span className={cx('ml-auto text-[0.8125rem] font-semibold', tong && cong && cong !== tong ? 'text-cam' : 'text-mo')}>Cộng {so(cong)}{tong ? ` / hệ thống ${so(tong)}` : ''}</span>
+        </div>
+        <div className="grid max-h-[55vh] gap-2 overflow-y-auto sm:grid-cols-2">
+          {dsTo.map((t) => (
+            <label key={t.ma} className="flex items-center gap-2 rounded-xl border border-vien px-3 py-1.5">
+              <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{t.ten.replace(/^Tổ dân phố /, 'TDP ')}</span><span className="text-[11px] text-mo">{so(t.so_ho)} hộ</span></span>
+              <input inputMode="numeric" className={cx(lopO, 'min-h-9 w-28 text-right')} value={o[t.ma] ?? ''} onChange={(e) => setO({ ...o, [t.ma]: e.target.value.replace(/[^\d]/g, '') })} />
+            </label>
+          ))}
+        </div>
+        {loi && <div className="rounded-xl bg-nguy-nhat px-3 py-2 text-nguy">{loi}</div>}
+        <div className="flex justify-end gap-2"><Nut onClick={dong}>Huỷ</Nut><Nut kieu="chinh" icon={<Save className="h-4 w-4" />} dangChay={dang} onClick={luu}>Lưu</Nut></div>
+      </div>
+    </HopThoai>
+  );
+}
+
 // ===== Nhập hàng loạt từ file Excel theo mẫu tổng hợp =====
 const TEN_MAC_DINH: Record<string, string> = {
   QTS: 'Cài đặt, đăng ký tài khoản QUANGTRI-S',
   BHYT: 'Tích hợp thẻ bảo hiểm y tế vào VNeID',
   ASXH: 'Tích hợp tài khoản thanh toán, tài khoản hưởng an sinh xã hội',
+  DDSN: 'Định danh số nhà',
 };
 function NhapFile({ dsCt, dsTo, quanTri, nhapDuoc, dong, xong }: { dsCt: ChiTieu[]; dsTo: To[]; quanTri: boolean; nhapDuoc: (c: ChiTieu | undefined) => boolean; dong: () => void; xong: () => Promise<void> }) {
   const [kqVd, setKqVd] = useState<KetQuaVanDong | null>(null);

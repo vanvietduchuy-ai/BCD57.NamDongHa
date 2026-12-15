@@ -7,13 +7,13 @@ import { useDuLieu } from '../lib/useDuLieu';
 import { ngayGio } from '../lib/dinhDang';
 import { tenNganCt } from '../components/ChiTieuDA06';
 import { cx, DangTai } from '../components/ui';
-import TongHopDA06, { type THGhi, type THVd } from '../components/TongHopDA06';
+import TongHopDA06, { type THGhi, type THGiao, type THVd } from '../components/TongHopDA06';
 import ChiTietChiTieuDA06 from '../components/ChiTietChiTieuDA06';
 
 type Ct = { ma: string; ten: string; nguong: number; nguong_toi_thieu?: number | null; chu_tri: string | null };
 type To = { ma: string; ten: string; so_ho: number; thu_tu: number; vi_do?: number | null; kinh_do?: number | null };
 type Tinh = { chi_tieu: string; ngay: string; mau_so: number | null; da_lam: number | null; vd_tang_ngay?: number | null; cap_nhat?: string | null };
-type GoiDuLieu = { chi_tieu: Ct[]; to_dan_pho: To[]; tinh: Tinh[]; van_dong?: THVd[]; ghi_chu?: THGhi[] };
+type GoiDuLieu = { chi_tieu: Ct[]; to_dan_pho: To[]; tinh: Tinh[]; van_dong?: THVd[]; ghi_chu?: THGhi[]; giao?: THGiao[] };
 const TONG_HOP = '__tong_hop';
 
 export default function TheoDoiCongKhai() {
@@ -27,7 +27,7 @@ export default function TheoDoiCongKhai() {
 
   useEffect(() => { document.title = 'Theo dõi chỉ tiêu Đề án 06 – Phường Nam Đông Hà'; }, []);
   // Thẻ theo từng chỉ tiêu: chỉ tiêu có số liệu từ file kết quả (số hệ thống hoặc vận động của tổ)
-  const coThe = useMemo(() => (data?.chi_tieu ?? []).filter((c) => data?.tinh.some((s) => s.chi_tieu === c.ma) || (data?.van_dong ?? []).some((s) => s.chi_tieu === c.ma)), [data]);
+  const coThe = useMemo(() => data?.chi_tieu ?? [], [data]);
   useEffect(() => { if (!maCt && data) setMaCt(TONG_HOP); }, [maCt, data]);
 
   if (dangTai && !data) return <div className="min-h-dvh bg-nen"><DangTai chu="Đang tải số liệu…" /></div>;
@@ -80,7 +80,7 @@ export default function TheoDoiCongKhai() {
         {maCt === TONG_HOP ? (
           <TongHopDA06 du={{ dsCt: data.chi_tieu, dsTo: data.to_dan_pho, tinh: data.tinh, vanDong: data.van_dong ?? [], ghiChu: data.ghi_chu ?? [] }} />
         ) : !ct ? null : <>
-          <ChiTietChiTieuDA06 key={ct.ma} du={{ dsCt: [ct], dsTo: data.to_dan_pho, tinh: data.tinh.filter((x) => x.chi_tieu === ct.ma), vanDong: (data.van_dong ?? []).filter((x) => x.chi_tieu === ct.ma), ghiChu: data.ghi_chu ?? [] }} />
+          <ChiTietChiTieuDA06 key={ct.ma} du={{ dsCt: [ct], dsTo: data.to_dan_pho, tinh: data.tinh.filter((x) => x.chi_tieu === ct.ma), vanDong: (data.van_dong ?? []).filter((x) => x.chi_tieu === ct.ma), ghiChu: data.ghi_chu ?? [], giao: (data.giao ?? []).filter((x) => x.chi_tieu === ct.ma) }} />
         </>}
 
         <footer className="flex items-center justify-center gap-1.5 pt-2 text-center text-xs text-mo">
