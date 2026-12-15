@@ -26,7 +26,12 @@ export default function TheoDoiCongKhai() {
 
   useEffect(() => { document.title = 'Theo dõi chỉ tiêu Đề án 06 – Phường Nam Đông Hà'; }, []);
   const coSo = useMemo(() => (data?.chi_tieu ?? []).filter((c) => data?.so_lieu.some((s) => s.chi_tieu === c.ma)), [data]);
-  useEffect(() => { if (!maCt && coSo.length) setMaCt(coSo[0].ma); }, [coSo, maCt]);
+  // Mặc định mở chỉ tiêu có ngày trích xuất mới nhất, cùng ngày thì chỉ tiêu có nhiều kết quả hơn
+  useEffect(() => {
+    if (maCt || !coSo.length || !data) return;
+    const diem = (ma: string) => { const s = data.so_lieu.filter((x) => x.chi_tieu === ma); const d = s.reduce((m, x) => (x.ngay > m ? x.ngay : m), ''); return { d, l: s.filter((x) => x.ngay === d).reduce((t, x) => t + x.da_lam, 0) }; };
+    setMaCt([...coSo].sort((a, b) => { const x = diem(a.ma), y = diem(b.ma); return y.d.localeCompare(x.d) || y.l - x.l; })[0].ma);
+  }, [coSo, maCt, data]);
   const cacNgay = useMemo(() => [...new Set((data?.so_lieu ?? []).filter((s) => s.chi_tieu === maCt).map((s) => s.ngay))].sort(), [data, maCt]);
   useEffect(() => { setNgayChon(cacNgay[cacNgay.length - 1] ?? ''); }, [cacNgay]);
 
