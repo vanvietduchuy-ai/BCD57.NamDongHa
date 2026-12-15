@@ -1,7 +1,7 @@
 // Trang "Tổng hợp các chỉ tiêu Đề án 06": dùng chung cho trang trong hệ thống và trang theo dõi nhanh.
 import { useEffect, useMemo, useState } from 'react';
 import { ngay as nd } from '../lib/dinhDang';
-import { BONG_3D, mauKetQua, ranh3D, thanh3D, ptVN, soVN, tachGhiChu, tenNganCt, tenNganTo, useBeRong, VongTyLe } from './ChiTieuDA06';
+import { BONG_3D, DemSo, mauKetQua, NenDong, ranh3D, thanh3D, ptVN, soVN, tachGhiChu, tenNganCt, tenNganTo, useBeRong, VongTyLe } from './ChiTieuDA06';
 import { cx } from './ui';
 
 export type THCt = { ma: string; ten: string; nguong: number; nguong_toi_thieu?: number | null };
@@ -64,7 +64,7 @@ export default function TongHopDA06({ du, tieuDe = 'Tổng hợp kết quả cá
     <div className="flex flex-col gap-4">
       {/* Hero */}
       <section className="noi-len-hero relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#6E1212] via-[#8B1A1A] to-[#B23A22] p-5 text-white sm:p-7">
-        <div className="pointer-events-none absolute -right-16 -top-24 h-80 w-80 rounded-full bg-[radial-gradient(circle,rgba(232,178,58,.35),transparent_65%)]" />
+        <NenDong />
         <div className="relative flex flex-col gap-3 sm:flex-row sm:items-start">
           <div className="min-w-0 flex-1">
             <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#F0C9C4]">◉ Ban Chỉ đạo 57 · Phường Nam Đông Hà</div>
@@ -86,7 +86,7 @@ export default function TongHopDA06({ du, tieuDe = 'Tổng hợp kết quả cá
               <div key={t.c.ma} className={cx('flex flex-col gap-3 rounded-2xl border border-white/15 bg-white/10 p-4 backdrop-blur-sm', dsCt.length === 1 && 'sm:flex-row sm:items-center sm:gap-6')}>
                 <div className="flex items-center gap-4">
                   <VongTyLe tl={tl} mau={mk.chinh} mau2={mk.nhat} mau3={mk.dam} nen="rgba(255,255,255,.18)" mat={false} co={dsCt.length === 1 ? 128 : 96} day={dsCt.length === 1 ? 14 : 11}>
-                    <span className={cx('so font-extrabold leading-none', dsCt.length === 1 ? 'text-[1.5rem]' : 'text-[1.0625rem]')}>{ptVN(tl)}</span>
+                    <span className={cx('so font-extrabold leading-none', dsCt.length === 1 ? 'text-[1.5rem]' : 'text-[1.0625rem]')}><DemSo n={tl} kieu="pt" /></span>
                   </VongTyLe>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-start gap-2">
@@ -99,7 +99,7 @@ export default function TongHopDA06({ du, tieuDe = 'Tổng hợp kết quả cá
                 </div>
                 <div className="flex min-w-0 flex-1 flex-col gap-2">
                   <div className="relative h-3 rounded-full bg-white/15 shadow-[inset_0_2px_3px_rgba(0,0,0,.3)]">
-                    <div className="thanh-chay h-full rounded-full" style={{ width: `${Math.min(100, tl)}%`, ...thanh3D(mk.nhat, mk.chinh, mk.dam) }} />
+                    <div className="thanh-chay thanh-kinh h-full rounded-full" style={{ width: `${Math.min(100, tl)}%`, ...thanh3D(mk.nhat, mk.chinh, mk.dam) }} />
                     <span className="absolute -top-1 h-[18px] w-0.5 bg-white" style={{ left: `${muc * 100}%` }} title={`Chỉ tiêu ${ptVN(muc * 100, 0)}`} />
                     {toiThieu != null && <span className="absolute -top-1 h-[18px] border-l-2 border-dotted border-white/70" style={{ left: `${toiThieu * 100}%` }} title={`Tối thiểu ${ptVN(toiThieu * 100, 0)}`} />}
                   </div>

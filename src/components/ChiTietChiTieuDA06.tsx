@@ -4,7 +4,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CheckCircle2, Flag, Hourglass, Target, TrendingUp } from 'lucide-react';
 import { ngay as nd } from '../lib/dinhDang';
-import { mauKetQua, ranh3D, thanh3D, ptVN, soVN, tachGhiChu, tenNganTo, useBeRong, VongTyLe, type MauKQ } from './ChiTieuDA06';
+import { DemSo, mauKetQua, NenDong, ranh3D, thanh3D, ptVN, soVN, tachGhiChu, tenNganTo, useBeRong, VongTyLe, type MauKQ } from './ChiTieuDA06';
 import { cx } from './ui';
 import type { DuLieuTH } from './TongHopDA06';
 
@@ -83,18 +83,18 @@ export default function ChiTietChiTieuDA06({ du }: { du: DuLieuTH }) {
   );
 
   const the = [
-    { n: 'Tổng số phải thực hiện', v: soVN(M), p: 'Số liệu hệ thống', i: <Target className="h-5 w-5" />, c: 'bg-do/10 text-do', vc: 'text-do' },
-    { n: `Chỉ tiêu giao (${ptVN(muc * 100, 0)})`, v: soVN(chiTieuNguoi), p: toiThieu != null ? `Tối thiểu ${ptVN(toiThieu * 100, 0)} = ${soVN(Math.ceil(M * toiThieu))}` : 'Số người cần đạt', i: <Flag className="h-5 w-5" />, c: 'bg-[#FFF6DD] text-[#B98A12]', vc: 'text-[#B98A12]' },
-    { n: 'Đã thực hiện', v: soVN(D), p: `${ptVN(TL, 2)} tổng số`, i: <CheckCircle2 className="h-5 w-5" />, c: 'bg-[#E6F5EC] text-[#1E9E5A]', vc: 'text-[#1E9E5A]' },
-    { n: 'Chưa thực hiện', v: soVN(Math.max(0, M - D)), p: mucGan ? `Cần thêm ${soVN(canThem(M, D, mucGan[0]))} để đạt ${ptVN(mucGan[0] * 100, 0)}` : 'Đã đạt chỉ tiêu', i: <Hourglass className="h-5 w-5" />, c: 'bg-[#FDF0E1] text-[#D9822B]', vc: 'text-[#D9822B]' },
-    { n: 'Thực hiện trong ngày', v: tang != null ? dau(tang) : '—', p: tang != null && dT ? `So với ${nd(dT)}` : 'Cần số liệu 2 ngày', i: <TrendingUp className="h-5 w-5" />, c: 'bg-[#E9F1FB] text-[#2E6FC4]', vc: 'text-[#2E6FC4]' },
+    { n: 'Tổng số phải thực hiện', v: <DemSo n={M} />, p: 'Số liệu hệ thống', i: <Target className="h-5 w-5" />, c: 'bg-do/10 text-do', vc: 'text-do' },
+    { n: `Chỉ tiêu giao (${ptVN(muc * 100, 0)})`, v: <DemSo n={chiTieuNguoi} />, p: toiThieu != null ? `Tối thiểu ${ptVN(toiThieu * 100, 0)} = ${soVN(Math.ceil(M * toiThieu))}` : 'Số người cần đạt', i: <Flag className="h-5 w-5" />, c: 'bg-[#FFF6DD] text-[#B98A12]', vc: 'text-[#B98A12]' },
+    { n: 'Đã thực hiện', v: <DemSo n={D} />, p: `${ptVN(TL, 2)} tổng số`, i: <CheckCircle2 className="h-5 w-5" />, c: 'bg-[#E6F5EC] text-[#1E9E5A]', vc: 'text-[#1E9E5A]' },
+    { n: 'Chưa thực hiện', v: <DemSo n={Math.max(0, M - D)} />, p: mucGan ? `Cần thêm ${soVN(canThem(M, D, mucGan[0]))} để đạt ${ptVN(mucGan[0] * 100, 0)}` : 'Đã đạt chỉ tiêu', i: <Hourglass className="h-5 w-5" />, c: 'bg-[#FDF0E1] text-[#D9822B]', vc: 'text-[#D9822B]' },
+    { n: 'Thực hiện trong ngày', v: tang != null ? <DemSo n={tang} kieu="dau" /> : '—', p: tang != null && dT ? `So với ${nd(dT)}` : 'Cần số liệu 2 ngày', i: <TrendingUp className="h-5 w-5" />, c: 'bg-[#E9F1FB] text-[#2E6FC4]', vc: 'text-[#2E6FC4]' },
   ];
 
   return (
     <div className="flex flex-col gap-4">
       {/* Banner */}
       <section className="noi-len-hero relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#6E1212] via-[#8B1A1A] to-[#B23A22] p-5 text-white sm:p-7">
-        <div className="pointer-events-none absolute -right-16 -top-24 h-80 w-80 rounded-full bg-[radial-gradient(circle,rgba(232,178,58,.38),transparent_65%)]" />
+        <NenDong />
         <div className="relative flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
           <div className="min-w-0">
             <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#F0C9C4]">◉ Ban Chỉ đạo 57 · Phường Nam Đông Hà</div>
@@ -109,7 +109,7 @@ export default function ChiTietChiTieuDA06({ du }: { du: DuLieuTH }) {
             </div>
           </div>
           <div className="shrink-0 text-left md:text-right">
-            <div className="so text-[3.25rem] font-extrabold leading-none sm:text-[4rem]" style={{ color: TL >= muc * 100 ? '#86EFAC' : '#FFD56A', textShadow: '0 4px 18px rgba(0,0,0,.35)' }}>{nay ? ptVN(TL) : '—'}</div>
+            <div className="so so-sang text-[3.25rem] font-extrabold leading-none sm:text-[4rem]" style={{ color: TL >= muc * 100 ? '#86EFAC' : '#FFD56A', textShadow: '0 4px 18px rgba(0,0,0,.35)' }}>{nay ? <DemSo n={TL} kieu="pt" /> : '—'}</div>
             <div className="mt-1 text-sm text-[#F6DCD8]">Toàn phường hoàn thành</div>
             {tang != null && <div className={cx('mt-1 text-xs font-bold', tang >= 0 ? 'text-[#BBF7D0]' : 'text-[#FECACA]')}>{tang >= 0 ? '▲' : '▼'} {soVN(Math.abs(tang))} · {tangTl != null ? `${tangTl >= 0 ? '+' : ''}${tangTl.toFixed(2).replace('.', ',')} điểm %` : ''}</div>}
           </div>
@@ -119,7 +119,7 @@ export default function ChiTietChiTieuDA06({ du }: { du: DuLieuTH }) {
       {/* Thẻ số — toàn bộ là số liệu hệ thống */}
       <div className="xep-hang grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
         {the.map((k, i) => (
-          <div key={k.n} className={cx('flex items-center gap-2.5 rounded-2xl border border-vien bg-white p-3 sm:gap-3 sm:p-3.5', i === 4 && 'col-span-2 sm:col-span-1')}>
+          <div key={k.n} className={cx('the-kinh flex items-center gap-2.5 rounded-2xl border border-vien p-3 sm:gap-3 sm:p-3.5', i === 4 && 'col-span-2 sm:col-span-1')}>
             <span className={cx('flex h-9 w-9 shrink-0 sm:h-10 sm:w-10 items-center justify-center rounded-xl', k.c)}>{k.i}</span>
             <div className="min-w-0">
               <div className="text-xs leading-tight text-mo">{k.n}</div>
@@ -134,11 +134,11 @@ export default function ChiTietChiTieuDA06({ du }: { du: DuLieuTH }) {
 
       {/* Biểu đồ 1: cơ cấu hiện tại · Biểu đồ 2: diễn biến theo ngày */}
       <div className="grid gap-4 md:grid-cols-[280px_minmax(0,1fr)] lg:grid-cols-[320px_minmax(0,1fr)]">
-        <section className="flex flex-col rounded-2xl border border-vien bg-white p-4 sm:p-5">
+        <section className="the-kinh flex flex-col rounded-2xl border border-vien p-4 sm:p-5">
           <h3 className="m-0 text-[0.9375rem] font-bold">Kết quả thực hiện</h3>
           <div className="flex justify-center py-4">
             <VongTyLe tl={TL} mau={mk.chinh} mau2={mk.nhat} mau3={mk.dam} nen={mk.nen} co={176} day={24}>
-              <span className="so text-[1.75rem] font-extrabold leading-none" style={{ color: mk.dam }}>{ptVN(TL)}</span>
+              <span className="so text-[1.75rem] font-extrabold leading-none" style={{ color: mk.dam }}><DemSo n={TL} kieu="pt" /></span>
               <span className="mt-1 text-xs font-semibold" style={{ color: mk.chinh }}>{TL >= muc * 100 ? 'Đạt chỉ tiêu' : mk.nhan}</span>
             </VongTyLe>
           </div>
@@ -229,7 +229,7 @@ export default function ChiTietChiTieuDA06({ du }: { du: DuLieuTH }) {
 function Thanh({ pt, m }: { pt: number; m: MauKQ }) {
   return (
     <div className="h-3 min-w-[72px] flex-1 rounded-full" style={ranh3D}>
-      <div className="thanh-chay h-full rounded-full" style={{ width: `${Math.max(0, Math.min(100, pt))}%`, ...thanh3D(m.nhat, m.chinh, m.dam) }} />
+      <div className="thanh-chay thanh-kinh h-full rounded-full" style={{ width: `${Math.max(0, Math.min(100, pt))}%`, ...thanh3D(m.nhat, m.chinh, m.dam) }} />
     </div>
   );
 }
@@ -251,7 +251,7 @@ function DienBien({ ds, muc, toiThieu, mk }: { ds: { d: string; tl: number; tang
   const caoCot = (H - T - B) * 0.45;
   const buoc = Math.ceil(ds.length / Math.max(3, Math.floor(W / 70)));
   return (
-    <section ref={ref} className="flex min-w-0 flex-col gap-1 rounded-2xl border border-vien bg-white p-4">
+    <section ref={ref} className="the-kinh flex min-w-0 flex-col gap-1 rounded-2xl border border-vien p-4">
       <div className="text-sm font-bold">Diễn biến theo ngày</div>
       <div className="flex flex-wrap gap-3 text-xs text-mo">
         <span><i className="mr-1 inline-block h-0.5 w-4 align-middle" style={{ background: mk.chinh }} />Tỷ lệ toàn phường</span>
@@ -265,31 +265,31 @@ function DienBien({ ds, muc, toiThieu, mk }: { ds: { d: string; tl: number; tang
             <linearGradient id={`${id}x`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#4ADE80" /><stop offset="100%" stopColor="#16A34A" /></linearGradient>
             <linearGradient id={`${id}d`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#F87171" /><stop offset="100%" stopColor="#C8323A" /></linearGradient>
             <filter id={`${id}b`} x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="3" floodColor={mk.chinh} floodOpacity=".35" /></filter>
-            <filter id={`${id}c`} x="-30%" y="-10%" width="160%" height="130%"><feDropShadow dx="2" dy="3" stdDeviation="2.5" floodColor="#000" floodOpacity=".18" /></filter>
-            <linearGradient id={`${id}xf`} x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stopColor="#4ADE80" /><stop offset="45%" stopColor="#22C55E" /><stop offset="100%" stopColor="#15803D" /></linearGradient>
-            <linearGradient id={`${id}df`} x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stopColor="#F87171" /><stop offset="45%" stopColor="#DC2626" /><stop offset="100%" stopColor="#991B1B" /></linearGradient>
+            <filter id={`${id}c`} x="-40%" y="-20%" width="180%" height="140%"><feDropShadow dx="0" dy="4" stdDeviation="4" floodColor="#16A34A" floodOpacity=".35" /></filter>
+            <linearGradient id={`${id}l`} x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stopColor={mk.nhat} /><stop offset="100%" stopColor={mk.dam} /></linearGradient>
+            <linearGradient id={`${id}xf`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#86EFAC" /><stop offset="40%" stopColor="#22C55E" /><stop offset="100%" stopColor="#15803D" /></linearGradient>
+            <linearGradient id={`${id}df`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#FCA5A5" /><stop offset="40%" stopColor="#DC2626" /><stop offset="100%" stopColor="#991B1B" /></linearGradient>
             <radialGradient id={`${id}q`} cx="35%" cy="30%" r="70%"><stop offset="0%" stopColor="#fff" /><stop offset="35%" stopColor={mk.nhat} /><stop offset="100%" stopColor={mk.dam} /></radialGradient>
           </defs>
           {luoi.map((v) => <g key={v}><line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} stroke="#EDE9E1" /><text x={L - 6} y={Y(v) + 4} textAnchor="end" fontSize="11" fill="#7A6E6C">{v}%</text></g>)}
           {ds.map((x, i) => {
             if (x.tang == null) return null;
-            const h = Math.max(3, (Math.abs(x.tang) / mxTang) * caoCot), bw = Math.min(40, buocX * 0.5), dd = Math.min(9, bw * 0.25);
-            const x0 = X(i) - bw / 2 - dd / 2, y0 = H - B - h, day0 = H - B, duong = x.tang >= 0;
-            return <g key={'c' + x.d} filter={`url(#${id}c)`}>
-              <polygon points={`${x0 + bw},${y0} ${x0 + bw + dd},${y0 - dd} ${x0 + bw + dd},${day0 - dd} ${x0 + bw},${day0}`} fill={duong ? '#166534' : '#7F1D1D'} />
-              <polygon points={`${x0},${y0} ${x0 + dd},${y0 - dd} ${x0 + bw + dd},${y0 - dd} ${x0 + bw},${y0}`} fill={duong ? '#86EFAC' : '#FCA5A5'} />
-              <rect x={x0} y={y0} width={bw} height={h} fill={`url(#${id}${duong ? 'xf' : 'df'})`}><title>{`${nd(x.d)}: ${dau(x.tang)}`}</title></rect>
-              <rect x={x0 + 3} y={y0 + 2} width={Math.max(2, bw * 0.18)} height={Math.max(0, h - 4)} fill="rgba(255,255,255,.35)" rx="2" />
-              <text x={X(i)} y={y0 - dd - 5} textAnchor="middle" fontSize="11" fontWeight="700" fill={duong ? '#15803D' : '#C8323A'}>{dau(x.tang)}</text>
+            const h = Math.max(4, (Math.abs(x.tang) / mxTang) * caoCot), bw = Math.min(36, buocX * 0.45);
+            const x0 = X(i) - bw / 2, y0 = H - B - h, duong = x.tang >= 0;
+            return <g key={'c' + x.d}>
+              <g className="moc-cot" style={{ animationDelay: `${0.15 + i * 0.08}s` }} filter={`url(#${id}c)`}>
+                <rect x={x0} y={y0} width={bw} height={h} rx={Math.min(10, bw / 2)} fill={`url(#${id}${duong ? 'xf' : 'df'})`}><title>{`${nd(x.d)}: ${dau(x.tang)}`}</title></rect>
+                <rect x={x0 + bw * 0.14} y={y0 + 3} width={bw * 0.22} height={Math.max(0, h - 8)} rx={bw * 0.11} fill="rgba(255,255,255,.45)" />
+                <ellipse cx={X(i)} cy={y0 + 4} rx={bw * 0.36} ry="2.4" fill="rgba(255,255,255,.55)" />
+              </g>
+              <text x={X(i)} y={y0 - 6} textAnchor="middle" fontSize="11" fontWeight="800" fill={duong ? '#15803D' : '#C8323A'} className="no-diem" style={{ animationDelay: `${0.6 + i * 0.08}s` }}>{dau(x.tang)}</text>
             </g>;
           })}
           {muc >= lo && muc <= hi && <><line x1={L} x2={W - R} y1={Y(muc)} y2={Y(muc)} stroke="#D4A017" strokeDasharray="6 5" strokeWidth="1.5" /><text x={W - R + 4} y={Y(muc) + 4} fontSize="11" fill="#B98A12">{ptVN(muc, 0)}</text></>}
           {toiThieu != null && toiThieu >= lo && toiThieu <= hi && <><line x1={L} x2={W - R} y1={Y(toiThieu)} y2={Y(toiThieu)} stroke="#9CA3AF" strokeDasharray="3 4" /><text x={W - R + 4} y={Y(toiThieu) + 4} fontSize="11" fill="#7A6E6C">{ptVN(toiThieu, 0)}</text></>}
-          {ds.length > 1 && <polygon fill={`url(#${id}v)`} points={`${X(0)},${H - B} ${ds.map((x, i) => `${X(i)},${Y(x.tl)}`).join(' ')} ${X(ds.length - 1)},${H - B}`} />}
-          {ds.length > 1 && <polyline fill="none" stroke={mk.dam} strokeWidth="4" strokeLinejoin="round" strokeLinecap="round" transform="translate(0 3)" points={ds.map((x, i) => `${X(i)},${Y(x.tl)}`).join(' ')} />}
-          {ds.length > 1 && <polyline fill="none" stroke={mk.chinh} strokeWidth="4" strokeLinejoin="round" strokeLinecap="round" filter={`url(#${id}b)`} points={ds.map((x, i) => `${X(i)},${Y(x.tl)}`).join(' ')} />}
-          {ds.length > 1 && <polyline fill="none" stroke="rgba(255,255,255,.55)" strokeWidth="1.2" strokeLinejoin="round" strokeLinecap="round" transform="translate(0 -1)" points={ds.map((x, i) => `${X(i)},${Y(x.tl)}`).join(' ')} />}
-          {ds.map((x, i) => { const md = mDiem(x.tl); return <g key={x.d}><circle cx={X(i)} cy={Y(x.tl)} r="7" fill={md === mk ? `url(#${id}q)` : md.chinh} stroke="#fff" strokeWidth="1.5" filter={`url(#${id}b)`}><title>{`${nd(x.d)}: ${ptVN(x.tl, 2)} · ${md.nhan}`}</title></circle>
+          {ds.length > 1 && <polygon className="hien-vung" fill={`url(#${id}v)`} points={`${X(0)},${H - B} ${ds.map((x, i) => `${X(i)},${Y(x.tl)}`).join(' ')} ${X(ds.length - 1)},${H - B}`} />}
+          {ds.length > 1 && <polyline pathLength={1} className="ve-duong" fill="none" stroke={`url(#${id}l)`} strokeWidth="3.5" strokeLinejoin="round" strokeLinecap="round" filter={`url(#${id}b)`} points={ds.map((x, i) => `${X(i)},${Y(x.tl)}`).join(' ')} />}
+          {ds.map((x, i) => { const md = mDiem(x.tl); return <g key={x.d}><circle cx={X(i)} cy={Y(x.tl)} r="6.5" fill={md === mk ? `url(#${id}q)` : md.chinh} stroke="#fff" strokeWidth="2" filter={`url(#${id}b)`} className="no-diem" style={{ animationDelay: `${0.3 + (i / Math.max(1, ds.length - 1)) * 1.2}s` }}><title>{`${nd(x.d)}: ${ptVN(x.tl, 2)} · ${md.nhan}`}</title></circle>
             {(i % buoc === 0 || i === ds.length - 1) && <text x={X(i)} y={H - 8} textAnchor="middle" fontSize="11" fill="#7A6E6C">{nd(x.d).slice(0, 5)}</text>}</g>; })}
           <text x={X(ds.length - 1)} y={Math.min(Y(ds[ds.length - 1].tl), ds[ds.length - 1].tang != null ? H - B - Math.max(2, (Math.abs(ds[ds.length - 1].tang!) / mxTang) * caoCot) - 16 : 9999) - 12} textAnchor="middle" fontSize="12.5" fontWeight="800" fill={mk.dam}>{ptVN(ds[ds.length - 1].tl, 2)}</text>
         </svg></div>

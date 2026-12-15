@@ -155,3 +155,42 @@ td.so, th.so { font-variant-numeric: tabular-nums; }
 .ve-vong { animation: ve-vong 1.1s var(--ease-muot) backwards; }
 @keyframes ve-vong { from { stroke-dasharray: 0 9999; } }
 @media (prefers-reduced-motion: reduce) { .ve-vong { animation: none; } }
+
+/* ===== Hiệu ứng chỉ tiêu Đề án 06: kính bóng, ánh sáng chạy, vẽ dần, nảy ===== */
+/* Thanh tiến độ: vệt sáng quét liên tục */
+.thanh-kinh { position: relative; overflow: hidden; }
+.thanh-kinh::after {
+  content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: linear-gradient(105deg, transparent 0%, transparent 35%, rgb(255 255 255 / 0.55) 48%, transparent 62%, transparent 100%);
+  background-size: 250% 100%; animation: quet-sang 2.8s ease-in-out 1s infinite;
+}
+@keyframes quet-sang { 0% { background-position: 130% 0; } 60%, 100% { background-position: -130% 0; } }
+
+/* Đường biểu đồ vẽ dần, điểm nảy lên, cột mọc từ đáy */
+.ve-duong { stroke-dasharray: 1; stroke-dashoffset: 1; animation: ve-duong 1.4s var(--ease-muot) 0.2s forwards; }
+@keyframes ve-duong { to { stroke-dashoffset: 0; } }
+.hien-vung { animation: hien-dan 1s ease-out 0.6s backwards; }
+.no-diem { transform-box: fill-box; transform-origin: center; animation: no-diem 0.5s cubic-bezier(.34,1.56,.64,1) backwards; }
+@keyframes no-diem { from { transform: scale(0); opacity: 0; } }
+.moc-cot { transform-box: fill-box; transform-origin: 50% 100%; animation: moc-cot 0.9s cubic-bezier(.34,1.3,.64,1) backwards; }
+@keyframes moc-cot { from { transform: scaleY(0); } }
+
+/* Đầu cung vòng tỷ lệ và số lớn: nhịp phát sáng */
+.dau-sang { transform-box: fill-box; transform-origin: center; animation: dau-sang 2.2s ease-in-out 1.2s infinite; }
+@keyframes dau-sang { 0%, 100% { opacity: .55; transform: scale(1); } 50% { opacity: 1; transform: scale(1.35); } }
+.so-sang { animation: so-sang 3s ease-in-out infinite; }
+@keyframes so-sang { 0%, 100% { filter: drop-shadow(0 0 0 transparent); } 50% { filter: drop-shadow(0 0 14px rgb(255 214 106 / 0.55)); } }
+
+/* Banner: đốm sáng trôi + dải sáng lướt */
+.hat-troi { position: absolute; border-radius: 9999px; pointer-events: none; background: radial-gradient(circle, rgb(255 230 160 / 0.55), transparent 70%); animation: hat-troi 9s ease-in-out infinite; }
+@keyframes hat-troi { 0%, 100% { transform: translate(0, 0) scale(1); opacity: .35; } 50% { transform: translate(-30px, -18px) scale(1.25); opacity: .8; } }
+.dai-luot { position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent 30%, rgb(255 255 255 / 0.10) 45%, transparent 60%); background-size: 300% 100%; animation: quet-sang 6s ease-in-out 1.5s infinite; }
+
+/* Thẻ số: nổi nghiêng nhẹ khi rê chuột */
+.the-kinh { transition: transform .35s var(--ease-muot), box-shadow .35s var(--ease-muot); background: linear-gradient(160deg, #fff 0%, #fff 55%, #FBF8F6 100%); box-shadow: 0 1px 0 #fff inset, 0 8px 24px -16px rgb(60 10 12 / 0.35); }
+@media (hover: hover) { .the-kinh:hover { transform: perspective(700px) rotateX(4deg) translateY(-3px); box-shadow: 0 1px 0 #fff inset, 0 18px 30px -18px rgb(60 10 12 / 0.45); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .thanh-kinh::after, .dau-sang, .so-sang, .hat-troi, .dai-luot { animation: none; }
+  .ve-duong { stroke-dashoffset: 0; animation: none; }
+}

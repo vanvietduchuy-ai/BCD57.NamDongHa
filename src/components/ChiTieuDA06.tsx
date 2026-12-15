@@ -57,40 +57,70 @@ export function mauKetQua(tl: number, muc: number, toiThieu?: number | null): Ma
   return MAU_KQ.chua;
 }
 
-// Kiểu tô 3D dùng chung cho thanh tiến độ: ánh sáng phía trên, bóng phía dưới, đế nổi
-export const BONG_3D = 'linear-gradient(180deg, rgba(255,255,255,.6) 0%, rgba(255,255,255,.18) 42%, rgba(0,0,0,0) 52%, rgba(0,0,0,.22) 100%)';
-export const thanh3D = (nhat: string, chinh: string, dam: string): React.CSSProperties => ({
-  background: `${BONG_3D}, linear-gradient(90deg, ${nhat}, ${chinh})`,
-  boxShadow: `inset 0 -1px 0 ${dam}, 0 2px 0 ${dam}aa, 0 4px 8px ${chinh}66`,
-});
-export const ranh3D: React.CSSProperties = { background: 'linear-gradient(180deg, #E4DCD9, #F4EFED)', boxShadow: 'inset 0 2px 3px rgba(0,0,0,.18), 0 1px 0 #fff' };
+// Số đếm dần tới giá trị (hiệu ứng chạy số)
+export function useDemSo(dich: number, ms = 1100) {
+  const [v, setV] = useState(0);
+  useEffect(() => {
+    if (typeof window === 'undefined' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) { setV(dich); return; }
+    let raf = 0; const t0 = performance.now(), tu = 0;
+    const buoc = (t: number) => { const k = Math.min(1, (t - t0) / ms), e = 1 - Math.pow(1 - k, 3); setV(tu + (dich - tu) * e); if (k < 1) raf = requestAnimationFrame(buoc); };
+    raf = requestAnimationFrame(buoc); return () => cancelAnimationFrame(raf);
+  }, [dich, ms]);
+  return v;
+}
 
-// Vòng tỷ lệ 3D: đế đậm nổi khối, cung chuyển màu, vệt sáng, mặt trong lồi; có hiệu ứng vẽ dần
+// Hiện số chạy dần: kieu 'so' (1.234), 'dau' (+65), 'pt' (87,7%)
+export function DemSo({ n, kieu = 'so', le = 1 }: { n: number; kieu?: 'so' | 'dau' | 'pt'; le?: number }) {
+  const v = useDemSo(n);
+  if (kieu === 'pt') return <>{ptVN(v, le)}</>;
+  const r = Math.round(v);
+  return <>{kieu === 'dau' ? (r > 0 ? '+' : r < 0 ? '−' : '') + soVN(Math.abs(r)) : soVN(r)}</>;
+}
+
+// Màn nền banner: đốm sáng trôi + dải sáng lướt
+export function NenDong() {
+  return <>
+    <span className="hat-troi" style={{ width: 220, height: 220, right: -40, top: -70 }} />
+    <span className="hat-troi" style={{ width: 120, height: 120, right: '28%', bottom: -40, animationDelay: '-3s', animationDuration: '11s' }} />
+    <span className="hat-troi" style={{ width: 70, height: 70, left: '42%', top: 10, animationDelay: '-6s', animationDuration: '13s' }} />
+    <span className="dai-luot" />
+  </>;
+}
+
+// Kiểu tô kính bóng dùng chung cho thanh tiến độ: ánh sáng phía trên, chuyển màu mềm, quầng sáng
+export const BONG_3D = 'linear-gradient(180deg, rgba(255,255,255,.55) 0%, rgba(255,255,255,.12) 50%, rgba(255,255,255,0) 51%, rgba(0,0,0,.08) 100%)';
+export const thanh3D = (nhat: string, chinh: string, dam: string): React.CSSProperties => ({
+  background: `${BONG_3D}, linear-gradient(90deg, ${nhat}, ${chinh} 70%, ${dam})`,
+  boxShadow: `0 0 0 1px ${dam}22, 0 3px 10px -2px ${chinh}88`,
+});
+export const ranh3D: React.CSSProperties = { background: 'linear-gradient(180deg, #ECE6E3, #F7F3F1)', boxShadow: 'inset 0 1px 2px rgba(0,0,0,.12)' };
+
+// Vòng tỷ lệ kính bóng: cung chuyển màu có quầng sáng, vệt kính, đầu cung phát sáng, mặt trong lồi; vẽ dần khi hiện
 let soVong = 0;
 export function VongTyLe({ tl, mau = '#8E1B22', mau2, mau3, nen = '#F1E7E4', co = 132, day = 14, bong = true, mat = true, children }: { tl: number; mau?: string; mau2?: string; mau3?: string; nen?: string; co?: number; day?: number; bong?: boolean; mat?: boolean; children?: React.ReactNode }) {
   const [id] = useState(() => `vong${++soVong}`);
-  const c = co / 2, r = (co - day) / 2 - 2, cv = 2 * Math.PI * r;
+  const c = co / 2, r = (co - day) / 2 - 3, cv = 2 * Math.PI * r;
   const phan = Math.max(0, Math.min(1, tl / 100));
   const dam = mau3 ?? mau;
+  const goc = (phan * 360 - 90) * (Math.PI / 180);
   const net = { strokeDasharray: `${cv * phan} ${cv}`, style: { ['--chu-vi' as string]: `${cv * phan}` } as React.CSSProperties };
   return (
-    <div className="relative shrink-0" style={{ width: co, height: co, filter: bong ? `drop-shadow(0 8px 14px ${mau}45)` : undefined }}>
-      <svg width={co} height={co} viewBox={`0 0 ${co} ${co}`}>
+    <div className="relative shrink-0" style={{ width: co, height: co, filter: bong ? `drop-shadow(0 10px 18px ${mau}38)` : undefined }}>
+      <svg width={co} height={co} viewBox={`0 0 ${co} ${co}`} className="overflow-visible">
         <defs>
-          <linearGradient id={`${id}g`} x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor={mau2 ?? mau} /><stop offset="100%" stopColor={mau} /></linearGradient>
-          <radialGradient id={`${id}m`} cx="50%" cy="38%" r="65%"><stop offset="0%" stopColor="#FFFFFF" /><stop offset="100%" stopColor="#F3ECE9" /></radialGradient>
-          <filter id={`${id}d`} x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="3" stdDeviation="0" floodColor={dam} floodOpacity=".95" /></filter>
+          <linearGradient id={`${id}g`} x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor={mau2 ?? mau} /><stop offset="60%" stopColor={mau} /><stop offset="100%" stopColor={dam} /></linearGradient>
+          <radialGradient id={`${id}m`} cx="50%" cy="35%" r="70%"><stop offset="0%" stopColor="#FFFFFF" /><stop offset="100%" stopColor="#F4EEEB" /></radialGradient>
+          <radialGradient id={`${id}s`}><stop offset="0%" stopColor="#fff" /><stop offset="45%" stopColor={mau2 ?? mau} stopOpacity=".9" /><stop offset="100%" stopColor={mau} stopOpacity="0" /></radialGradient>
+          <filter id={`${id}d`} x="-25%" y="-25%" width="150%" height="150%"><feDropShadow dx="0" dy="2.5" stdDeviation="2.5" floodColor={dam} floodOpacity=".45" /></filter>
         </defs>
-        {/* rãnh lõm */}
         <circle cx={c} cy={c} r={r} fill="none" stroke={nen} strokeWidth={day} />
-        <circle cx={c} cy={c + 1.5} r={r - day / 2 + 1} fill="none" stroke="rgba(0,0,0,.10)" strokeWidth="2" />
-        {/* mặt trong lồi */}
-        {mat && children != null && <circle cx={c} cy={c} r={r - day / 2 - 3} fill={`url(#${id}m)`} style={{ filter: 'drop-shadow(0 3px 4px rgba(0,0,0,.12))' }} />}
-        {/* cung kết quả: đế đậm + mặt chuyển màu + vệt sáng */}
+        <circle cx={c} cy={c} r={r} fill="none" stroke="rgba(0,0,0,.06)" strokeWidth={day} strokeDasharray="1 5" />
+        {mat && children != null && <circle cx={c} cy={c} r={r - day / 2 - 4} fill={`url(#${id}m)`} style={{ filter: 'drop-shadow(0 4px 6px rgba(0,0,0,.10))' }} />}
         <g filter={`url(#${id}d)`}>
           <circle cx={c} cy={c} r={r} fill="none" stroke={`url(#${id}g)`} strokeWidth={day} strokeLinecap="round" transform={`rotate(-90 ${c} ${c})`} className="ve-vong" {...net} />
         </g>
-        <circle cx={c} cy={c} r={r + day * 0.18} fill="none" stroke="rgba(255,255,255,.55)" strokeWidth={Math.max(1.5, day * 0.22)} strokeLinecap="round" transform={`rotate(-90 ${c} ${c})`} className="ve-vong" {...net} />
+        <circle cx={c} cy={c} r={r + day * 0.22} fill="none" stroke="rgba(255,255,255,.6)" strokeWidth={Math.max(1.2, day * 0.14)} strokeLinecap="round" transform={`rotate(-90 ${c} ${c})`} className="ve-vong" {...net} />
+        {phan > 0.02 && <g className="no-diem" style={{ animationDelay: '1s' }}><circle cx={c + r * Math.cos(goc)} cy={c + r * Math.sin(goc)} r={day * 0.95} fill={`url(#${id}s)`} className="dau-sang" /></g>}
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">{children}</div>
     </div>
@@ -136,7 +166,7 @@ export function TomTatDA06() {
           return (
             <Link key={ct.ma} to={`/chi-tieu-de-an-06?ct=${ct.ma}`} className="the-noi flex min-w-0 items-center gap-3 rounded-2xl border border-vien bg-gradient-to-br from-white to-nen-2 p-3.5 hover:border-do/40">
               <VongTyLe tl={nay.tl} mau={mk.chinh} mau2={mk.nhat} mau3={mk.dam} nen={mk.nen} co={84} day={10}>
-                <span className="so text-[1rem] font-extrabold leading-none">{ptVN(nay.tl)}</span>
+                <span className="so text-[1rem] font-extrabold leading-none"><DemSo n={nay.tl} kieu="pt" /></span>
               </VongTyLe>
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <div className="flex items-start gap-2"><span className="min-w-0 flex-1 text-[0.875rem] font-bold leading-snug">{tenNganCt(ct.ma, ct.ten)}</span>
