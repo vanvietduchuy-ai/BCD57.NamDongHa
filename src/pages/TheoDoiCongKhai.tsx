@@ -28,6 +28,8 @@ export default function TheoDoiCongKhai() {
 
   useEffect(() => { document.title = 'Theo dõi chỉ tiêu Đề án 06 – Phường Nam Đông Hà'; }, []);
   const coSo = useMemo(() => (data?.chi_tieu ?? []).filter((c) => data?.so_lieu.some((s) => s.chi_tieu === c.ma)), [data]);
+  // Thẻ theo từng chỉ tiêu: mọi chỉ tiêu có số liệu (tỷ lệ theo tổ, số toàn phường hoặc kết quả vận động)
+  const coThe = useMemo(() => (data?.chi_tieu ?? []).filter((c) => data?.so_lieu.some((s) => s.chi_tieu === c.ma) || data?.tinh.some((s) => s.chi_tieu === c.ma) || (data?.van_dong ?? []).some((s) => s.chi_tieu === c.ma)), [data]);
   // Mặc định mở chỉ tiêu có ngày trích xuất mới nhất, cùng ngày thì chỉ tiêu có nhiều kết quả hơn
   useEffect(() => {
     if (maCt || !data) return;
@@ -95,7 +97,7 @@ export default function TheoDoiCongKhai() {
               className={cx('shrink-0 rounded-xl border px-3.5 py-2 text-sm font-semibold transition', maCt === TONG_HOP ? 'border-do bg-do text-white shadow-sm shadow-do/20' : 'border-vien-2 bg-white text-mo-2 hover:bg-nen-2')}>
               Tổng hợp
             </button>
-            {coSo.map((c) => (
+            {coThe.map((c) => (
               <button key={c.ma} onClick={() => setMaCt(c.ma)}
                 className={cx('shrink-0 rounded-xl border px-3.5 py-2 text-sm font-semibold transition', c.ma === maCt ? 'border-do bg-do text-white shadow-sm shadow-do/20' : 'border-vien-2 bg-white text-mo-2 hover:bg-nen-2')}>
                 {c.ten.replace(/^Tích hợp /, '').replace(/^./, (x) => x.toUpperCase())}
@@ -111,7 +113,12 @@ export default function TheoDoiCongKhai() {
 
         {maCt === TONG_HOP ? (
           <TongHopDA06 du={{ dsCt: data.chi_tieu, dsTo: data.to_dan_pho, soLieu: data.so_lieu, tinh: data.tinh, vanDong: data.van_dong ?? [], ghiChu: data.ghi_chu ?? [] }} />
-        ) : !ct || !ngayChon ? <div className="rounded-2xl border border-vien bg-white p-6 text-center text-sm text-mo">Chưa có số liệu để hiển thị.</div> : <>
+        ) : !ct ? null : <>
+          {(data.tinh.some((x) => x.chi_tieu === ct.ma) || (data.van_dong ?? []).some((x) => x.chi_tieu === ct.ma)) && (
+            <TongHopDA06 tieuDe={ct.ten} du={{ dsCt: [ct], dsTo: data.to_dan_pho, soLieu: data.so_lieu.filter((x) => x.chi_tieu === ct.ma), tinh: data.tinh.filter((x) => x.chi_tieu === ct.ma), vanDong: (data.van_dong ?? []).filter((x) => x.chi_tieu === ct.ma), ghiChu: data.ghi_chu ?? [] }} />
+          )}
+          {ngayChon && data.tinh.some((x) => x.chi_tieu === ct.ma) && <h2 className="m-0 mt-2 border-t border-vien pt-4 text-[0.8125rem] font-extrabold uppercase tracking-wide text-do">Tỷ lệ theo danh sách rà soát của các tổ dân phố</h2>}
+          {ngayChon && <>
           {/* Hero */}
           <section className="noi-len-hero relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#6E1212] via-[#8B1A1A] to-[#B23A22] p-5 text-white sm:p-7">
             <div className="pointer-events-none absolute -right-16 -top-24 h-80 w-80 rounded-full bg-[radial-gradient(circle,rgba(232,178,58,.38),transparent_65%)]" />
@@ -229,6 +236,7 @@ export default function TheoDoiCongKhai() {
               </table>
             </div>
           </section>
+          </>}
         </>}
 
         <footer className="flex items-center justify-center gap-1.5 pt-2 text-center text-xs text-mo">

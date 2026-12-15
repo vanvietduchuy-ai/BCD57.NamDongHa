@@ -145,6 +145,12 @@ export default function ChiTieuTdp() {
       ))}
       {tab !== 'tong_hop' && sl.loi && <HopLoi loi={sl.loi} taiLai={sl.taiLai} />}
       {tab !== 'thiet_lap' && sl.dangTai && !sl.data && <DangTai />}
+      {ct && tab === 'tong_quan' && th.data && (th.data.tinh.some((x) => x.chi_tieu === ct.ma) || th.data.vanDong.some((x) => x.chi_tieu === ct.ma)) && (
+        <>
+          <TongHopDA06 tieuDe={ct.ten} du={{ dsCt: [ct], dsTo, soLieu: th.data.soLieu.filter((x) => x.chi_tieu === ct.ma), tinh: th.data.tinh.filter((x) => x.chi_tieu === ct.ma), vanDong: th.data.vanDong.filter((x) => x.chi_tieu === ct.ma), ghiChu: th.data.ghiChu }} />
+          <h2 className="m-0 mt-2 border-t border-vien pt-4 text-[0.8125rem] font-extrabold uppercase tracking-wide text-do">Tỷ lệ theo danh sách rà soát của các tổ dân phố</h2>
+        </>
+      )}
       {ct && sl.data && tab === 'tong_quan' && <TongQuanCt ct={ct} dsTo={dsTo} so={sl.data.so} tinh={sl.data.tinh} cacNgay={cacNgay} ngayChon={ngayChon} duocNhap={duocNhap} moNhap={() => setTab('nhap')} />}
       {ct && sl.data && tab === 'lich_su' && <LichSuCt ct={ct} so={sl.data.so} tinh={sl.data.tinh} cacNgay={cacNgay} duocNhap={duocNhap} xem={(d) => { setNgayChon(d); setTab('tong_quan'); }} sua={(d) => { setNgayChon(d); setTab('nhap'); }} taiLai={sl.taiLai} />}
       {ct && sl.data && tab === 'nhap' && duocNhap && <NhapCt key={ct.ma} ct={ct} dsTo={dsTo} so={sl.data.so} tinh={sl.data.tinh} ngayDau={ngayChon} xong={async (d) => { await sl.taiLai(); setNgayChon(d); setTab('tong_quan'); }} />}
@@ -179,7 +185,7 @@ function TongQuanCt({ ct, dsTo, so: dsSo, tinh, cacNgay, ngayChon, duocNhap, moN
   const [tim, setTim] = useState('');
   if (!ngayChon) return (
     <The className="flex flex-col items-start gap-3 p-5 text-sm text-mo">
-      Chỉ tiêu này chưa có số liệu.
+      Chưa có số liệu tỷ lệ theo danh sách rà soát của từng tổ dân phố.
       {duocNhap && <Nut kieu="chinh" icon={<Plus className="h-4 w-4" />} onClick={moNhap}>Nhập số liệu ngày đầu tiên</Nut>}
     </The>
   );
