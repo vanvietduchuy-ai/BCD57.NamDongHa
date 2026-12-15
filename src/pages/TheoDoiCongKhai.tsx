@@ -12,9 +12,8 @@ import ChiTietChiTieuDA06 from '../components/ChiTietChiTieuDA06';
 
 type Ct = { ma: string; ten: string; nguong: number; nguong_toi_thieu?: number | null; chu_tri: string | null };
 type To = { ma: string; ten: string; so_ho: number; thu_tu: number; vi_do?: number | null; kinh_do?: number | null };
-type So = { chi_tieu: string; ngay: string; to_dan_pho: string; mau_so: number; da_lam: number; cap_nhat: string };
-type Tinh = { chi_tieu: string; ngay: string; mau_so: number | null; da_lam: number | null; tb_tinh: number | null; danh_gia: string | null };
-type GoiDuLieu = { chi_tieu: Ct[]; to_dan_pho: To[]; so_lieu: So[]; tinh: Tinh[]; van_dong?: THVd[]; ghi_chu?: THGhi[] };
+type Tinh = { chi_tieu: string; ngay: string; mau_so: number | null; da_lam: number | null; vd_tang_ngay?: number | null; cap_nhat?: string | null };
+type GoiDuLieu = { chi_tieu: Ct[]; to_dan_pho: To[]; tinh: Tinh[]; van_dong?: THVd[]; ghi_chu?: THGhi[] };
 const TONG_HOP = '__tong_hop';
 
 export default function TheoDoiCongKhai() {
@@ -27,17 +26,9 @@ export default function TheoDoiCongKhai() {
   const [maCt, setMaCt] = useState('');
 
   useEffect(() => { document.title = 'Theo dõi chỉ tiêu Đề án 06 – Phường Nam Đông Hà'; }, []);
-  const coSo = useMemo(() => (data?.chi_tieu ?? []).filter((c) => data?.so_lieu.some((s) => s.chi_tieu === c.ma)), [data]);
-  // Thẻ theo từng chỉ tiêu: mọi chỉ tiêu có số liệu (tỷ lệ theo tổ, số toàn phường hoặc kết quả vận động)
-  const coThe = useMemo(() => (data?.chi_tieu ?? []).filter((c) => data?.so_lieu.some((s) => s.chi_tieu === c.ma) || data?.tinh.some((s) => s.chi_tieu === c.ma) || (data?.van_dong ?? []).some((s) => s.chi_tieu === c.ma)), [data]);
-  // Mặc định mở chỉ tiêu có ngày trích xuất mới nhất, cùng ngày thì chỉ tiêu có nhiều kết quả hơn
-  useEffect(() => {
-    if (maCt || !data) return;
-    if ((data.van_dong ?? []).length || data.tinh.length || coSo.length > 1) { setMaCt(TONG_HOP); return; }
-    if (!coSo.length) return;
-    const diem = (ma: string) => { const s = data.so_lieu.filter((x) => x.chi_tieu === ma); const d = s.reduce((m, x) => (x.ngay > m ? x.ngay : m), ''); return { d, l: s.filter((x) => x.ngay === d).reduce((t, x) => t + x.da_lam, 0) }; };
-    setMaCt([...coSo].sort((a, b) => { const x = diem(a.ma), y = diem(b.ma); return y.d.localeCompare(x.d) || y.l - x.l; })[0].ma);
-  }, [coSo, maCt, data]);
+  // Thẻ theo từng chỉ tiêu: chỉ tiêu có số liệu từ file kết quả (số hệ thống hoặc vận động của tổ)
+  const coThe = useMemo(() => (data?.chi_tieu ?? []).filter((c) => data?.tinh.some((s) => s.chi_tieu === c.ma) || (data?.van_dong ?? []).some((s) => s.chi_tieu === c.ma)), [data]);
+  useEffect(() => { if (!maCt && data) setMaCt(TONG_HOP); }, [maCt, data]);
 
   if (dangTai && !data) return <div className="min-h-dvh bg-nen"><DangTai chu="Đang tải số liệu…" /></div>;
   if (loi) return (
@@ -52,8 +43,8 @@ export default function TheoDoiCongKhai() {
   if (!data) return null;
 
   const ct = data.chi_tieu.find((c) => c.ma === maCt) ?? null;
-  // Thời điểm cập nhật gần nhất trong mọi số liệu
-  const capNhatCuoi = data.so_lieu.reduce<string | null>((m, x) => (x.cap_nhat && (!m || x.cap_nhat > m) ? x.cap_nhat : m), null);
+  // Thời điểm cập nhật gần nhất
+  const capNhatCuoi = data.tinh.reduce<string | null>((m, x) => (x.cap_nhat && (!m || x.cap_nhat > m) ? x.cap_nhat : m), null);
 
   return (
     <div className="min-h-dvh bg-nen pb-10 text-den">
@@ -87,9 +78,9 @@ export default function TheoDoiCongKhai() {
         </div>
 
         {maCt === TONG_HOP ? (
-          <TongHopDA06 du={{ dsCt: data.chi_tieu, dsTo: data.to_dan_pho, soLieu: data.so_lieu, tinh: data.tinh, vanDong: data.van_dong ?? [], ghiChu: data.ghi_chu ?? [] }} />
+          <TongHopDA06 du={{ dsCt: data.chi_tieu, dsTo: data.to_dan_pho, tinh: data.tinh, vanDong: data.van_dong ?? [], ghiChu: data.ghi_chu ?? [] }} />
         ) : !ct ? null : <>
-          <ChiTietChiTieuDA06 key={ct.ma} du={{ dsCt: [ct], dsTo: data.to_dan_pho, soLieu: data.so_lieu.filter((x) => x.chi_tieu === ct.ma), tinh: data.tinh.filter((x) => x.chi_tieu === ct.ma), vanDong: (data.van_dong ?? []).filter((x) => x.chi_tieu === ct.ma), ghiChu: data.ghi_chu ?? [] }} />
+          <ChiTietChiTieuDA06 key={ct.ma} du={{ dsCt: [ct], dsTo: data.to_dan_pho, tinh: data.tinh.filter((x) => x.chi_tieu === ct.ma), vanDong: (data.van_dong ?? []).filter((x) => x.chi_tieu === ct.ma), ghiChu: data.ghi_chu ?? [] }} />
         </>}
 
         <footer className="flex items-center justify-center gap-1.5 pt-2 text-center text-xs text-mo">
