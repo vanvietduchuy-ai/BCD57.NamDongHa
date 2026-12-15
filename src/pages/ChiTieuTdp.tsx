@@ -1,5 +1,5 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, ArrowUpDown, CheckCircle2, Clock3, Download, FileSpreadsheet, History, Layers, Map as IconBanDo, Trophy, Upload, Users, LayoutGrid, Pencil, Plus, Save, Settings2, Trash2 } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowDown, ArrowUp, ArrowUpDown, CheckCircle2, Clock3, Download, FileSpreadsheet, History, Layers, Trophy, Upload, Users, LayoutGrid, Pencil, Plus, Save, Settings2, Trash2 } from 'lucide-react';
 import { laQuanTri, useAuth } from '../lib/auth';
 import { loiDe, supabase } from '../lib/supabase';
 import { kq, useDuLieu } from '../lib/useDuLieu';
@@ -7,7 +7,6 @@ import { homNayVN, ngay as dinhNgay } from '../lib/dinhDang';
 import { docFileKetQua, docFileTongHop, xuatFileTongHop, type KetQuaDoc, type KetQuaVanDong } from '../lib/fileChiTieuTdp';
 import { mucMau, VongTyLe } from '../components/ChiTieuDA06';
 import TongHopDA06, { type THGhi, type THSo, type THTinh, type THVd } from '../components/TongHopDA06';
-const BanDoTdp = lazy(() => import('../components/BanDoTdp'));
 import { Chip, cx, DangTai, HopLoi, HopThoai, lopO, Nut, O, The, TieuDeTrang } from '../components/ui';
 
 // ===== Kiểu dữ liệu =====
@@ -64,10 +63,6 @@ export default function ChiTieuTdp() {
       supabase.from('ct_tdp_ghi_chu').select('ngay, to_dan_pho, ghi_chu'),
     ]);
     return { soLieu: kq(a) as THSo[], tinh: kq(b) as THTinh[], vanDong: (c.error ? [] : c.data) as THVd[], ghiChu: (d.error ? [] : d.data) as THGhi[] };
-  }, []);
-  const luuViTri = useCallback(async (ma: string, viDo: number, kinhDo: number) => {
-    const { error } = await supabase.rpc('luu_ct_tdp_to', { p: { ma, vi_do: viDo, kinh_do: kinhDo } });
-    if (error) throw new Error(loiDe(error));
   }, []);
   const cacNgay = useMemo(() => [...new Set([...(sl.data?.so ?? []).map((x) => x.ngay), ...(sl.data?.tinh ?? []).map((x) => x.ngay)])].sort(), [sl.data]);
   useEffect(() => { setNgayChon(cacNgay[cacNgay.length - 1] ?? ''); }, [cacNgay]);
@@ -146,7 +141,7 @@ export default function ChiTieuTdp() {
       )}
 
       {tab === 'tong_hop' && (th.loi ? <HopLoi loi={th.loi} taiLai={th.taiLai} /> : !th.data ? <DangTai /> : (
-        <TongHopDA06 du={{ dsCt: dsCt.filter((c) => c.hoat_dong), dsTo, ...th.data }} suaBanDo={laQuanTri(hoSo)} luuViTri={luuViTri} />
+        <TongHopDA06 du={{ dsCt: dsCt.filter((c) => c.hoat_dong), dsTo, ...th.data }} />
       ))}
       {tab !== 'tong_hop' && sl.loi && <HopLoi loi={sl.loi} taiLai={sl.taiLai} />}
       {tab !== 'thiet_lap' && sl.dangTai && !sl.data && <DangTai />}
@@ -182,7 +177,6 @@ const tong = (ds: Dong[]) => {
 function TongQuanCt({ ct, dsTo, so: dsSo, tinh, cacNgay, ngayChon, duocNhap, moNhap }: { ct: ChiTieu; dsTo: To[]; so: SoLieu[]; tinh: Tinh[]; cacNgay: string[]; ngayChon: string; duocNhap: boolean; moNhap: () => void }) {
   const [sx, setSx] = useState<{ cot: keyof Dong | 'chua'; tang: boolean }>({ cot: 'tl', tang: true });
   const [tim, setTim] = useState('');
-  const [cheDo, setCheDo] = useState<'o' | 'ban_do'>('o');
   if (!ngayChon) return (
     <The className="flex flex-col items-start gap-3 p-5 text-sm text-mo">
       Chỉ tiêu này chưa có số liệu.
@@ -304,22 +298,13 @@ function TongQuanCt({ ct, dsTo, so: dsSo, tinh, cacNgay, ngayChon, duocNhap, moN
       {/* Bức tranh 16 tổ dân phố */}
       <div className="flex flex-wrap items-end gap-2">
         <h2 className="m-0 flex-1 text-[0.8125rem] font-extrabold uppercase tracking-wide text-do">Bức tranh {dsTo.length} tổ dân phố</h2>
-        <div className="flex overflow-hidden rounded-xl border border-vien-2 bg-white text-[0.8125rem] font-semibold">
-          <button onClick={() => setCheDo('o')} className={cx('flex items-center gap-1 px-3 py-1.5', cheDo === 'o' ? 'bg-do text-white' : 'text-mo-2')}><LayoutGrid className="h-3.5 w-3.5" />Ô</button>
-          <button onClick={() => setCheDo('ban_do')} className={cx('flex items-center gap-1 px-3 py-1.5', cheDo === 'ban_do' ? 'bg-do text-white' : 'text-mo-2')}><IconBanDo className="h-3.5 w-3.5" />Bản đồ</button>
-        </div>
         <div className="flex flex-wrap gap-3 text-[11px] text-mo">
           <span><i className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-[#16A34A] align-middle" />Đạt {pt(nguong, 0)}</span>
           <span><i className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-[#D97706] align-middle" />Từ TB phường</span>
           <span><i className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-nguy align-middle" />Dưới TB phường</span>
         </div>
       </div>
-      {cheDo === 'ban_do' && (
-        <Suspense fallback={<DangTai chu="Đang tải bản đồ…" />}>
-          <BanDoTdp diem={ds.map((x) => ({ ma: x.ma, ten: tenNgan(x.ten), viDo: x.vi_do ?? null, kinhDo: x.kinh_do ?? null, mau: x.coSo ? mucMau(x.tl, nguong, T.tl).hex : '#9CA3AF', nhan: x.coSo ? Math.round(x.tl) + '%' : '—', co: 40, chiTiet: `${tenNgan(x.ten)}\n${x.coSo ? `${so(x.lam)}/${so(x.mau)} (${pt(x.tl, 1)})` : 'Chưa có số liệu'}` }))} />
-        </Suspense>
-      )}
-      {cheDo === 'o' && <div className="xep-hang grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+      <div className="xep-hang grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         {[...ds].sort((a, b) => a.thu_tu - b.thu_tu).map((x) => {
           const m = mucMau(x.tl, nguong, T.tl);
           return (
@@ -332,7 +317,7 @@ function TongQuanCt({ ct, dsTo, so: dsSo, tinh, cacNgay, ngayChon, duocNhap, moN
             </div>
           );
         })}
-      </div>}
+      </div>
 
       {xuHuong.length > 1 && <XuHuong ds={xuHuong} nguong={nguong} />}
 

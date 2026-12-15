@@ -1,11 +1,8 @@
 // Trang "Tổng hợp các chỉ tiêu Đề án 06": dùng chung cho trang trong hệ thống và trang theo dõi nhanh.
-import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ngay as nd } from '../lib/dinhDang';
-import { mucMau, ptVN, soVN, tenNganTo, VongTyLe } from './ChiTieuDA06';
-import { cx, DangTai } from './ui';
-import type { DiemBanDo } from './BanDoTdp';
-
-const BanDoTdp = lazy(() => import('./BanDoTdp'));
+import { ptVN, soVN, tenNganTo, VongTyLe } from './ChiTieuDA06';
+import { cx } from './ui';
 
 export type THCt = { ma: string; ten: string; nguong: number; nguong_toi_thieu?: number | null };
 export type THTo = { ma: string; ten: string; thu_tu: number; vi_do?: number | null; kinh_do?: number | null };
@@ -19,12 +16,11 @@ const MAU_CT = ['#8E1B22', '#1E6FC4', '#D97706', '#15803D', '#7C3AED', '#0E7490'
 const tenGon = (t: string) => t.replace(/^Tích hợp /, '').replace(/^Cài đặt, đăng ký /, '').replace(/^./, (x) => x.toUpperCase());
 const viecCan = (mau: number, da: number, muc: number) => Math.max(0, Math.ceil(mau * muc - da));
 
-export default function TongHopDA06({ du, suaBanDo = false, luuViTri }: { du: DuLieuTH; suaBanDo?: boolean; luuViTri?: (ma: string, viDo: number, kinhDo: number) => Promise<void> }) {
+export default function TongHopDA06({ du }: { du: DuLieuTH }) {
   const { dsCt, dsTo, soLieu, tinh, vanDong, ghiChu } = du;
   const cacNgay = useMemo(() => [...new Set([...tinh.map((x) => x.ngay), ...vanDong.map((x) => x.ngay), ...soLieu.map((x) => x.ngay)])].sort(), [tinh, vanDong, soLieu]);
   const [ngay, setNgay] = useState('');
   useEffect(() => { setNgay(cacNgay[cacNgay.length - 1] ?? ''); }, [cacNgay]);
-  const [lopBd, setLopBd] = useState('van_dong');
 
   if (!cacNgay.length) return <div className="rounded-2xl border border-vien bg-white p-6 text-center text-sm text-mo">Chưa có số liệu tổng hợp. Dùng "Nhập từ file" để nạp file kết quả.</div>;
   if (!ngay) return null;
@@ -60,30 +56,6 @@ export default function TongHopDA06({ du, suaBanDo = false, luuViTri }: { du: Du
   });
   const maxTong = Math.max(1, ...bangVd.map((x) => x.tong));
   const thieuBc = bangVd.filter((x) => x.ghi && /chưa có báo cáo/i.test(x.ghi));
-
-  // Lớp bản đồ
-  const ngaySo = (ma: string) => [...new Set(soLieu.filter((x) => x.chi_tieu === ma && x.ngay <= ngay).map((x) => x.ngay))].sort().pop() ?? null;
-  const ctTyLe = the.filter((t) => ngaySo(t.c.ma));
-  const cacLop = [...(ctVd.length ? [{ k: 'van_dong', ten: 'Kết quả vận động (tổng)' }] : []), ...ctVd.map((t) => ({ k: 'vd:' + t.c.ma, ten: `Vận động · ${tenGon(t.c.ten)}` })), ...ctTyLe.map((t) => ({ k: 'tl:' + t.c.ma, ten: `Tỷ lệ · ${tenGon(t.c.ten)}` }))];
-  const lop = cacLop.find((l) => l.k === lopBd) ?? cacLop[0];
-  const diem: DiemBanDo[] = dsTo.map((to) => {
-    const ten = tenNganTo(to.ten);
-    const base = { ma: to.ma, ten, viDo: to.vi_do ?? null, kinhDo: to.kinh_do ?? null };
-    if (!lop) return { ...base, mau: '#9CA3AF', nhan: '', co: 22, chiTiet: ten };
-    if (lop.k.startsWith('tl:')) {
-      const ma = lop.k.slice(3), dS = ngaySo(ma), s = soLieu.find((x) => x.chi_tieu === ma && x.ngay === dS && x.to_dan_pho === to.ma);
-      const c = dsCt.find((x) => x.ma === ma)!, tp = dS ? toanPhuong(ma, dS) : null;
-      if (!s || !s.mau_so) return { ...base, mau: '#9CA3AF', nhan: '—', co: 30, chiTiet: `${ten}\nChưa có số liệu` };
-      const v = (s.da_lam / s.mau_so) * 100;
-      return { ...base, mau: mucMau(v, c.nguong * 100, tp && tp.mau ? (tp.da / tp.mau) * 100 : 0).hex, nhan: Math.round(v) + '%', co: 38, chiTiet: `${ten}\n${tenGon(c.ten)}: ${soVN(s.da_lam)}/${soVN(s.mau_so)} (${ptVN(v)})` };
-    }
-    const dong = bangVd.find((x) => x.to.ma === to.ma)!;
-    const v = lop.k === 'van_dong' ? dong.tong : dong.theo[lop.k.slice(3)] ?? 0;
-    const mx = lop.k === 'van_dong' ? maxTong : Math.max(1, ...bangVd.map((x) => x.theo[lop.k.slice(3)] ?? 0));
-    const ti = v / mx;
-    const mau = ti >= 0.66 ? '#16A34A' : ti >= 0.33 ? '#D97706' : '#B91C1C';
-    return { ...base, mau, nhan: soVN(v), co: 26 + ti * 26, chiTiet: `${ten}\n${ctVd.map((t) => `${tenGon(t.c.ten)}: ${soVN(dong.theo[t.c.ma] ?? 0)}`).join('\n')}${dong.ghi ? `\nGhi chú: ${dong.ghi}` : ''}` };
-  });
 
   return (
     <div className="flex flex-col gap-4">
@@ -153,22 +125,6 @@ export default function TongHopDA06({ du, suaBanDo = false, luuViTri }: { du: Du
           })}
         </div>
       </>}
-
-      {/* Bản đồ */}
-      <div className="flex flex-wrap items-end gap-2">
-        <h3 className="m-0 flex-1 text-[0.8125rem] font-extrabold uppercase tracking-wide text-do">Bản đồ {dsTo.length} tổ dân phố</h3>
-        {cacLop.length > 1 && <select value={lop?.k} onChange={(e) => setLopBd(e.target.value)} className="min-h-9 rounded-xl border border-vien-2 bg-white px-3 text-[0.8125rem] font-semibold">{cacLop.map((l) => <option key={l.k} value={l.k}>{l.ten}</option>)}</select>}
-      </div>
-      <Suspense fallback={<div className="h-[460px] rounded-2xl border border-vien bg-white"><DangTai chu="Đang tải bản đồ…" /></div>}>
-        <BanDoTdp diem={diem} suaDuoc={suaBanDo} luuViTri={luuViTri} />
-      </Suspense>
-      <div className="flex flex-wrap gap-3 text-[11px] text-mo">
-        {lop?.k.startsWith('tl:') ? <>
-          <span><i className="mr-1 inline-block h-2.5 w-2.5 rounded-full bg-[#16A34A] align-middle" />Đạt chỉ tiêu</span><span><i className="mr-1 inline-block h-2.5 w-2.5 rounded-full bg-[#D97706] align-middle" />Từ TB phường</span><span><i className="mr-1 inline-block h-2.5 w-2.5 rounded-full bg-[#B91C1C] align-middle" />Dưới TB phường</span>
-        </> : <>
-          <span>Chấm càng lớn, kết quả vận động càng nhiều ·</span><span><i className="mr-1 inline-block h-2.5 w-2.5 rounded-full bg-[#16A34A] align-middle" />Nhóm cao</span><span><i className="mr-1 inline-block h-2.5 w-2.5 rounded-full bg-[#D97706] align-middle" />Trung bình</span><span><i className="mr-1 inline-block h-2.5 w-2.5 rounded-full bg-[#B91C1C] align-middle" />Nhóm thấp</span>
-        </>}
-      </div>
 
       {/* Vận động theo tổ */}
       {ctVd.length > 0 && <>
