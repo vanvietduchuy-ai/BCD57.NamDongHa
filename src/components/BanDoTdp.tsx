@@ -1,4 +1,4 @@
-// Bản đồ 16 tổ dân phố (Leaflet + nền bản đồ OpenStreetMap).
+// Bản đồ 16 tổ dân phố (Leaflet + nền bản đồ / ảnh vệ tinh Esri).
 // Mỗi tổ là một chấm tròn đặt tại vị trí đã lưu; tổ chưa có vị trí được xếp tạm quanh tâm phường.
 // Cơ quan Thường trực bật "Chỉnh vị trí" rồi kéo chấm về đúng địa bàn, vị trí được lưu ngay.
 import { useEffect, useRef, useState } from 'react';
@@ -22,10 +22,14 @@ export default function BanDoTdp({ diem, suaDuoc = false, luuViTri, cao = 460 }:
   useEffect(() => {
     if (!khung.current || banDo.current) return;
     const m = L.map(khung.current, { zoomControl: true, scrollWheelZoom: false, attributionControl: true }).setView(TAM, 14);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-      maxZoom: 19,
-      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-    }).addTo(m);
+    // Nền Esri (tải được ổn định từ mạng trong nước); có lớp ảnh vệ tinh để nhìn thực tế địa bàn
+    const esri = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
+    const duong = L.tileLayer(esri + 'World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Bản đồ &copy; Esri, HERE, OpenStreetMap' }).addTo(m);
+    const veTinh = L.layerGroup([
+      L.tileLayer(esri + 'World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Ảnh vệ tinh &copy; Esri, Maxar' }),
+      L.tileLayer(esri + 'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19 }),
+    ]);
+    L.control.layers({ 'Bản đồ': duong, 'Vệ tinh': veTinh }, undefined, { position: 'bottomright' }).addTo(m);
     lop.current = L.layerGroup().addTo(m);
     banDo.current = m;
     const ro = new ResizeObserver(() => m.invalidateSize());
