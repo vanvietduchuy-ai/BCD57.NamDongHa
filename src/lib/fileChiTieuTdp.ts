@@ -87,7 +87,7 @@ const maTuChu = (s: string): string | null => {
   if (u.includes('ASXH') || u.includes('AN SINH')) return 'ASXH';
   if (u.includes('BHYT') || u.includes('BẢO HIỂM Y TẾ')) return 'BHYT';
   if (u.includes('QUANGTRI') || u.includes('QUẢNG TRỊ-S')) return 'QTS';
-  if (u.includes('SỨC KHỎE') || u.includes('SỨC KHOẺ')) return 'SSK';
+  if (u.includes('SỨC KHỎE') || u.includes('SỨC KHOẺ')) return 'BHYT'; // Sổ sức khoẻ điện tử = chỉ tiêu BHYT
   if (u.includes('SỐ NHÀ')) return 'DDSN';
   return null;
 };
