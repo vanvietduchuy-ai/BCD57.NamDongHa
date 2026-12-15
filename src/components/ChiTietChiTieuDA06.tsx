@@ -282,7 +282,7 @@ function DienBien({ ds, muc, toiThieu, mk }: { ds: { d: string; tl: number; tang
           {ds.length > 1 && <polyline fill="none" stroke={mk.chinh} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" filter={`url(#${id}b)`} points={ds.map((x, i) => `${X(i)},${Y(x.tl)}`).join(' ')} />}
           {ds.map((x, i) => { const md = mDiem(x.tl); return <g key={x.d}><circle cx={X(i)} cy={Y(x.tl)} r="5.5" fill="#fff" stroke={md.chinh} strokeWidth="3" filter={`url(#${id}b)`}><title>{`${nd(x.d)}: ${ptVN(x.tl, 2)} · ${md.nhan}`}</title></circle>
             {(i % buoc === 0 || i === ds.length - 1) && <text x={X(i)} y={H - 8} textAnchor="middle" fontSize="11" fill="#7A6E6C">{nd(x.d).slice(0, 5)}</text>}</g>; })}
-          <text x={X(ds.length - 1)} y={Y(ds[ds.length - 1].tl) - 12} textAnchor="middle" fontSize="12.5" fontWeight="800" fill={mk.dam}>{ptVN(ds[ds.length - 1].tl, 2)}</text>
+          <text x={X(ds.length - 1)} y={Math.min(Y(ds[ds.length - 1].tl), ds[ds.length - 1].tang != null ? H - B - Math.max(2, (Math.abs(ds[ds.length - 1].tang!) / mxTang) * caoCot) - 16 : 9999) - 12} textAnchor="middle" fontSize="12.5" fontWeight="800" fill={mk.dam}>{ptVN(ds[ds.length - 1].tl, 2)}</text>
         </svg></div>
       )}
     </section>
