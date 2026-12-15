@@ -133,9 +133,11 @@ export function NapDanhSach({ dsCt, dsTo, dong, xong }: { dsCt: CtNgan[]; dsTo: 
 }
 
 // ===== Tổng hợp danh sách cho Phòng VH-XH =====
-type TH = { so_nguoi: Record<string, number>; goc: { to: string; ct: string; so: number }[]; dau: { to: string; ct: string; he_thong: number; to_tich: number; hom_nay: number; lech: number }[] };
+type TH = { so_nguoi: Record<string, number>; goc: { to: string; ct: string; so: number; dc?: number }[]; phai?: { to: string; ct: string; so: number }[]; dau: { to: string; ct: string; he_thong: number; to_tich: number; hom_nay: number; lech: number }[] };
 export function BangDanhSach({ dsTo, dsCt, coQuyen, xong }: { dsTo: (ToNgan & { thu_tu?: number })[]; dsCt: CtNgan[]; coQuyen?: boolean; xong?: () => Promise<void> }) {
   const [nap, setNap] = useState(false);
+  const [dangKhop, setDangKhop] = useState(false);
+  const [tb, setTb] = useState<string | null>(null);
   const dl = useDuLieu(async () => {
     const { data, error } = await supabase.rpc('ct_tdp_dan_tong_hop');
     if (error) throw error;
@@ -144,27 +146,43 @@ export function BangDanhSach({ dsTo, dsCt, coQuyen, xong }: { dsTo: (ToNgan & { 
   if (dl.loi) return <HopLoi loi={dl.loi} taiLai={dl.taiLai} />;
   if (!dl.data) return <DangTai />;
   const d = dl.data;
-  const nutNap = coQuyen ? <><Nut kieu="chinh" onClick={() => setNap(true)}>Nạp / đối chiếu danh sách người dân</Nut>
-    {nap && <NapDanhSach dsCt={dsCt} dsTo={dsTo} dong={() => setNap(false)} xong={async () => { await dl.taiLai(); await xong?.(); }} />}</> : null;
-  if (!Object.keys(d.so_nguoi).length) return coQuyen ? <section className="flex flex-wrap items-center gap-3 rounded-xl border border-vien bg-white px-4 py-3 text-[0.8125rem]"><span className="flex-1 text-mo">Chưa có danh sách người dân. Nạp file danh sách để tổ dân phố tích chọn từng người theo chỉ tiêu.</span>{nutNap}</section> : null;
   const cts = dsCt.filter((c) => c.hoat_dong !== false);
+  const khop = async () => {
+    setDangKhop(true); setTb(null);
+    try {
+      const kq: string[] = [];
+      for (const c of cts) {
+        const { data, error } = await supabase.rpc('ct_tdp_khop_tinh', { p_ct: c.ma });
+        if (error) { if (/Chưa có số liệu của tỉnh/.test(error.message)) continue; throw error; }
+        kq.push(`${vietTat(c.ma)} ${soVN(data.tong_da)}/${soVN(data.tong_phai)}`);
+      }
+      setTb('Đã khớp theo số tỉnh mới nhất: ' + kq.join(' · ')); await dl.taiLai(); await xong?.();
+    } catch (e) { setTb(loiDe(e)); } finally { setDangKhop(false); }
+  };
+  const nutNap = coQuyen ? <div className="flex flex-wrap gap-2"><Nut dangChay={dangKhop} onClick={khop} title="Chia lại phần chênh giữa số tỉnh mới nhất và tổng các tổ">Khớp lại theo số tỉnh</Nut><Nut kieu="chinh" onClick={() => setNap(true)}>Nạp / đối chiếu danh sách người dân</Nut>
+    {nap && <NapDanhSach dsCt={dsCt} dsTo={dsTo} dong={() => setNap(false)} xong={async () => { await dl.taiLai(); await xong?.(); }} />}</div> : null;
+  if (!Object.keys(d.so_nguoi).length) return coQuyen ? <section className="flex flex-wrap items-center gap-3 rounded-xl border border-vien bg-white px-4 py-3 text-[0.8125rem]"><span className="flex-1 text-mo">Chưa có danh sách người dân. Nạp file danh sách để tổ dân phố tích chọn từng người theo chỉ tiêu.</span>{nutNap}</section> : null;
   const o = (to: string, ct: string) => {
     const x = d.dau.find((k) => k.to === to && k.ct === ct);
-    const g = d.goc.find((k) => k.to === to && k.ct === ct)?.so ?? null;
-    return { ht: (x?.he_thong ?? 0) + (g ?? 0), tt: x?.to_tich ?? 0, hn: x?.hom_nay ?? 0, lech: x?.lech ?? 0, theoDs: g === 0 };
+    const g = d.goc.find((k) => k.to === to && k.ct === ct);
+    const phai = d.phai?.find((k) => k.to === to && k.ct === ct)?.so ?? null;
+    const da = (g?.so ?? 0) + (g?.dc ?? 0) + (x?.he_thong ?? 0) + (x?.to_tich ?? 0);
+    return { phai, da, dc: g?.dc ?? 0, tt: x?.to_tich ?? 0, hn: x?.hom_nay ?? 0, lech: x?.lech ?? 0 };
   };
-  const tong = (ct: string) => dsTo.reduce((a, t) => { const x = o(t.ma, ct); return { ht: a.ht + x.ht, tt: a.tt + x.tt, hn: a.hn + x.hn, lech: a.lech + x.lech }; }, { ht: 0, tt: 0, hn: 0, lech: 0 });
+  const tong = (ct: string) => dsTo.reduce((a, t) => { const x = o(t.ma, ct); return { phai: a.phai + (x.phai ?? 0), da: a.da + x.da, dc: a.dc + x.dc, tt: a.tt + x.tt, hn: a.hn + x.hn, lech: a.lech + x.lech }; }, { phai: 0, da: 0, dc: 0, tt: 0, hn: 0, lech: 0 });
   const N = Object.values(d.so_nguoi).reduce((a, b) => a + b, 0);
+  const tl = (a: number, b: number | null) => (b ? (a / b * 100).toFixed(1).replace('.', ',') + '%' : '—');
   return (
     <section className="overflow-hidden rounded-xl border border-vien bg-white">
-      <div className="flex flex-wrap items-start gap-3 px-4 py-3"><div className="min-w-0 flex-1"><div className="text-[0.9375rem] font-semibold">Danh sách người dân · tổ tích chọn theo từng người</div>
-        <div className="text-xs text-mo">"Đã có" = đã thực hiện theo file hệ thống (hoặc số cộng dồn trước khi dùng danh sách) · "Tổ tích" = người tổ xác nhận trên liên kết · "Chưa khớp" = tổ tích nhưng file mới vẫn ghi chưa</div></div>{nutNap}</div>
+      <div className="flex flex-wrap items-start gap-3 px-4 py-3"><div className="min-w-0 flex-1"><div className="text-[0.9375rem] font-semibold">Danh sách người dân · số phải thực hiện, đã thực hiện theo tổ</div>
+        <div className="text-xs text-mo">Tổng 16 tổ khớp số liệu của tỉnh: phần chênh được chia theo quy mô dân số từng tổ (cột "gồm … theo tỉnh"). Từ đó, người tổ tích thêm được cộng tiếp. "Chưa khớp" = tổ tích nhưng file mới vẫn ghi chưa.</div>
+        {tb && <div className="mt-1 text-xs font-semibold text-do">{tb}</div>}</div>{nutNap}</div>
       <div className="overflow-x-auto">
-        <table className="w-full min-w-[900px] text-[0.8125rem]">
+        <table className="w-full min-w-[980px] text-[0.8125rem]">
           <thead className="bg-nen-2 text-[0.6875rem] text-mo">
-            <tr><th rowSpan={2} className="px-3 py-1.5 text-left">Tổ dân phố</th><th rowSpan={2} className="px-2 py-1.5 text-right">Số người</th>
-              {cts.map((c) => <th key={c.ma} colSpan={3} className="border-l border-vien px-2 py-1.5 text-center">{vietTat(c.ma)}</th>)}</tr>
-            <tr>{cts.map((c) => [<th key={c.ma + 'a'} className="border-l border-vien px-2 py-1 text-right">Đã có</th>, <th key={c.ma + 'b'} className="px-2 py-1 text-right">Tổ tích</th>, <th key={c.ma + 'c'} className="px-2 py-1 text-right">Còn lại</th>])}</tr>
+            <tr><th rowSpan={2} className="px-3 py-1.5 text-left">Tổ dân phố</th><th rowSpan={2} className="px-2 py-1.5 text-right">Người trong DS</th>
+              {cts.map((c) => <th key={c.ma} colSpan={4} className="border-l border-vien px-2 py-1.5 text-center">{vietTat(c.ma)}</th>)}</tr>
+            <tr>{cts.map((c) => [<th key={c.ma + 'a'} className="border-l border-vien px-2 py-1 text-right">Phải TH</th>, <th key={c.ma + 'b'} className="px-2 py-1 text-right">Đã TH</th>, <th key={c.ma + 'c'} className="px-2 py-1 text-right">Tỷ lệ</th>, <th key={c.ma + 'd'} className="px-2 py-1 text-right">Tổ tích</th>])}</tr>
           </thead>
           <tbody>
             {dsTo.map((t) => {
@@ -174,16 +192,17 @@ export function BangDanhSach({ dsTo, dsCt, coQuyen, xong }: { dsTo: (ToNgan & { 
                   <td className="whitespace-nowrap px-3 py-1.5 font-semibold">{t.ten.replace(/^Tổ dân phố /, 'TDP ')}</td>
                   <td className="so px-2 py-1.5 text-right">{n ? soVN(n) : <span className="text-[11px] text-[#B45309]">chưa có DS</span>}</td>
                   {cts.map((c) => { const x = o(t.ma, c.ma); return [
-                    <td key={c.ma + 'a'} className="so border-l border-vien px-2 py-1.5 text-right">{soVN(x.ht)}</td>,
-                    <td key={c.ma + 'b'} className="so px-2 py-1.5 text-right">{x.tt ? <b className="text-[#15803D]">{soVN(x.tt)}</b> : '—'}{x.hn > 0 && <div className="text-[10px] text-[#15803D]">+{x.hn} hôm nay</div>}{x.lech > 0 && <div className="text-[10px] font-semibold text-nguy">{x.lech} chưa khớp</div>}</td>,
-                    <td key={c.ma + 'c'} className="so px-2 py-1.5 text-right text-mo">{n && x.theoDs ? soVN(Math.max(0, n - x.ht - x.tt)) : '—'}</td>,
+                    <td key={c.ma + 'a'} className="so border-l border-vien px-2 py-1.5 text-right text-mo">{x.phai != null ? soVN(x.phai) : '—'}</td>,
+                    <td key={c.ma + 'b'} className="so px-2 py-1.5 text-right font-semibold">{soVN(x.da)}{x.dc !== 0 && <div className="text-[10px] font-normal text-mo">gồm {x.dc > 0 ? '+' : ''}{soVN(x.dc)} theo tỉnh</div>}</td>,
+                    <td key={c.ma + 'c'} className="so px-2 py-1.5 text-right">{tl(x.da, x.phai)}</td>,
+                    <td key={c.ma + 'd'} className="so px-2 py-1.5 text-right">{x.tt ? <b className="text-[#15803D]">{soVN(x.tt)}</b> : '—'}{x.hn > 0 && <div className="text-[10px] text-[#15803D]">+{x.hn} hôm nay</div>}{x.lech > 0 && <div className="text-[10px] font-semibold text-nguy">{x.lech} chưa khớp</div>}</td>,
                   ]; })}
                 </tr>
               );
             })}
             <tr className="border-t-2 border-vien bg-[#FBF6EF] font-bold">
               <td className="px-3 py-2">Toàn phường</td><td className="so px-2 py-2 text-right">{soVN(N)}</td>
-              {cts.map((c) => { const x = tong(c.ma); return [<td key={c.ma + 'a'} className="so border-l border-vien px-2 py-2 text-right">{soVN(x.ht)}</td>, <td key={c.ma + 'b'} className="so px-2 py-2 text-right text-[#15803D]">{x.tt ? soVN(x.tt) : '—'}</td>, <td key={c.ma + 'c'} className="px-2 py-2 text-right">{x.lech ? <span className="text-nguy">{x.lech} chưa khớp</span> : ''}</td>]; })}
+              {cts.map((c) => { const x = tong(c.ma); return [<td key={c.ma + 'a'} className="so border-l border-vien px-2 py-2 text-right">{x.phai ? soVN(x.phai) : '—'}</td>, <td key={c.ma + 'b'} className="so px-2 py-2 text-right">{soVN(x.da)}</td>, <td key={c.ma + 'c'} className="so px-2 py-2 text-right">{tl(x.da, x.phai || null)}</td>, <td key={c.ma + 'd'} className="so px-2 py-2 text-right text-[#15803D]">{x.tt ? soVN(x.tt) : '—'}{x.lech ? <div className="text-[10px] text-nguy">{x.lech} chưa khớp</div> : null}</td>]; })}
             </tr>
           </tbody>
         </table>
@@ -193,7 +212,7 @@ export function BangDanhSach({ dsTo, dsCt, coQuyen, xong }: { dsTo: (ToNgan & { 
 }
 
 // ===== Trang tổ tích chọn =====
-type Ds = { chi_tieu: { ma: string; ten: string; hoi_so_nha: boolean }[]; dan: [number, string, number | null, string | null, string | null][]; dau: [number, string, string, string, string | null, string | null, string][]; goc: Record<string, number> };
+type Ds = { chi_tieu: { ma: string; ten: string; hoi_so_nha: boolean }[]; dan: [number, string, number | null, string | null, string | null][]; dau: [number, string, string, string, string | null, string | null, string][]; goc: Record<string, number>; phai?: Record<string, number> };
 type Dau = { nguon: string; ngay: string; nguoi: string | null; so_nha: string | null; luc: string };
 export function DanhSachTo({ khoa, ds, homNay, han, daGuiHomNay, taiLai }: { khoa: string; ds: Ds; homNay: string; han: string; daGuiHomNay: string | null; taiLai: () => Promise<void> }) {
   const cts = ds.chi_tieu;
@@ -262,7 +281,7 @@ export function DanhSachTo({ khoa, ds, homNay, han, daGuiHomNay, taiLai }: { kho
         {tomTat.map(({ c, so, hn }) => (
           <div key={c.ma} className="min-w-[132px] flex-1 rounded-xl border border-vien bg-white px-3 py-2">
             <div className="truncate text-[11px] text-mo">{c.ten}</div>
-            <b className="so text-[1.125rem]">{soVN(so)}</b><span className="text-[11px] text-mo">/{soVN(N)}</span>
+            <b className="so text-[1.125rem]">{soVN(so)}</b><span className="text-[11px] text-mo">/{soVN(ds.phai?.[c.ma] ?? N)}{ds.phai?.[c.ma] ? ` · ${(so / ds.phai[c.ma] * 100).toFixed(1).replace('.', ',')}%` : ''}</span>
             <div className="text-[11px]">{hn > 0 ? <b className="text-[#15803D]">+{hn} hôm nay</b> : <span className="text-mo">chưa tích hôm nay</span>}</div>
           </div>
         ))}
