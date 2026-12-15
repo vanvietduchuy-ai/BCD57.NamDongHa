@@ -142,3 +142,43 @@ export async function docFileKetQua(file: File, dsTo: ToFile[]): Promise<KetQuaV
   if (rTang) cacCt.forEach((ma) => { const v = Number(rTang[cot[ma]]); if (Number.isFinite(v)) tangNgay[ma] = Math.round(v); });
   return { ngay, tieuDe, cacCt, heThong, tangNgay, dong, canhBao };
 }
+
+// ===== File mẫu "KẾT QUẢ" để cơ quan chủ trì điền và nhập lại (đúng định dạng docFileKetQua đọc được) =====
+const COT_MAU: Record<string, string> = { ASXH: 'Tích hợp TK ASXH', BHYT: 'Tích hợp BHYT', QTS: 'Cài đặt QUANGTRI-S', DDSN: 'Định danh số nhà' };
+const TEN_DAI: Record<string, string> = { ASXH: 'Tích hợp TK ASXH', BHYT: 'Tích hợp BHYT', QTS: 'Cài đặt và đăng ký tài khoản QUANGTRI-S', DDSN: 'Định danh số nhà' };
+export async function xuatFileMauKetQua(opts: {
+  ngay: string; dsTo: (ToFile & { thu_tu: number })[]; dsCt: ChiTieuFile[];
+  vanDong?: Record<string, Record<string, number>>; heThong?: Record<string, { mau: number; da: number }>; tenFile: string;
+}) {
+  const XLSX = await import('xlsx-js-style');
+  const [y, mo, d] = opts.ngay.split('-');
+  const cts = opts.dsCt.filter((c) => COT_MAU[c.ma]);
+  const ten = (t: ToFile) => t.ten.replace(/^Tổ dân phố\s+/u, '');
+  const chu = cts.map((c, k) => { const h = opts.heThong?.[c.ma]; return `${k + 1}. ${TEN_DAI[c.ma]}: được ${h ? `${h.da.toLocaleString('de-DE')}/${h.mau.toLocaleString('de-DE')}` : '……/……'}`; }).join('\n\n');
+  const td = ['STT', 'TỔ DÂN PHỐ', ...cts.map((c) => COT_MAU[c.ma]), 'CÁC CHỈ TIÊU CẦN HOÀN THÀNH', 'Ghi chú'];
+  const dsTo = [...opts.dsTo].sort((a, b) => a.thu_tu - b.thu_tu);
+  const aoa: (string | number | null)[][] = [
+    [`Kết quả cộng dồn đến ngày ${Number(d)} tháng ${Number(mo)} năm ${y} như sau:`],
+    td,
+    ...dsTo.map((t, i) => [i + 1, ten(t), ...cts.map((c) => opts.vanDong?.[c.ma]?.[t.ma] ?? null), i === 0 ? chu : null, null]),
+    ['TỔNG CỘNG', null, ...cts.map(() => null), null, null],
+    ['Số tăng trong ngày', null, ...cts.map(() => null), null, null],
+  ];
+  const ws = XLSX.utils.aoa_to_sheet(aoa);
+  const n = dsTo.length, r0 = 3, rTong = r0 + n;
+  cts.forEach((_, k) => { const c = XLSX.utils.encode_col(2 + k); ws[`${c}${rTong}`] = { t: 'n', f: `SUM(${c}${r0}:${c}${rTong - 1})` }; });
+  const cotChu = 2 + cts.length;
+  ws['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: td.length - 1 } }, { s: { r: 2, c: cotChu }, e: { r: 1 + n, c: cotChu } }];
+  ws['!cols'] = td.map((_, i) => ({ wch: i === 0 ? 8 : i === 1 ? 16 : i === cotChu ? 46 : i === td.length - 1 ? 30 : 14 }));
+  const vien = { top: { style: 'thin' }, bottom: { style: 'thin' }, left: { style: 'thin' }, right: { style: 'thin' } };
+  const range = XLSX.utils.decode_range(ws['!ref']!);
+  for (let R = 0; R <= range.e.r; R++) for (let C = 0; C <= range.e.c; C++) {
+    const a = XLSX.utils.encode_cell({ r: R, c: C });
+    if (!ws[a]) ws[a] = { t: 's', v: '' };
+    ws[a].s = R === 0 ? { font: { name: 'Times New Roman', bold: true, sz: 13 }, alignment: { horizontal: 'left' } }
+      : { font: { name: 'Times New Roman', sz: 12, bold: R === 1 || R > n + 1 }, border: vien, alignment: { horizontal: C === cotChu || C === td.length - 1 ? 'left' : 'center', vertical: C === cotChu ? 'top' : 'center', wrapText: true }, ...(R === 1 ? { fill: { fgColor: { rgb: 'F2E6E6' } } } : {}) };
+  }
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, ws, 'Sheet1');
+  XLSX.writeFile(wb, opts.tenFile);
+}

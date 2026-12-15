@@ -20,7 +20,8 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "erasableSyntaxOnly": true,
-    "noFallthroughCasesInSwitch": true
+    "noFallthroughCasesInSwitch": true,
+    "resolveJsonModule": true
   },
   "include": ["src"],
   // Tệp của module đã gỡ (Đề án 06, Họp BCĐ): nếu còn sót trên GitHub cũng không làm hỏng bản build

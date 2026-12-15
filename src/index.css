@@ -8,6 +8,15 @@
 @import "@fontsource/be-vietnam-pro/latin-700.css";
 @import "@fontsource/be-vietnam-pro/vietnamese-800.css";
 @import "@fontsource/be-vietnam-pro/latin-800.css";
+/* Roboto: phông cho mục Chỉ tiêu Đề án 06 */
+@import "@fontsource/roboto/vietnamese-400.css";
+@import "@fontsource/roboto/latin-400.css";
+@import "@fontsource/roboto/vietnamese-500.css";
+@import "@fontsource/roboto/latin-500.css";
+@import "@fontsource/roboto/vietnamese-700.css";
+@import "@fontsource/roboto/latin-700.css";
+@import "@fontsource/roboto/vietnamese-900.css";
+@import "@fontsource/roboto/latin-900.css";
 /* Tinos: thay thế Times New Roman (cùng số đo) cho trang A4 trên máy không có font */
 @import "@fontsource/tinos/vietnamese-400.css";
 @import "@fontsource/tinos/latin-400.css";
@@ -195,3 +204,12 @@ td.so, th.so { font-variant-numeric: tabular-nums; }
   .ve-duong { stroke-dashoffset: 0; animation: none; }
 }
 .cot-mo { transform-origin: 50% 100%; animation: moc-cot 0.9s cubic-bezier(.34,1.3,.64,1) 0.4s backwards; }
+
+/* Nhãn tổ dân phố trên bản đồ 3D */
+.nhan-bd { cursor: pointer; text-align: center; white-space: nowrap; line-height: 1.15; }
+.nhan-bd b { display: block; font-size: 11.5px; font-weight: 700; color: #fff; text-shadow: 0 1px 3px rgb(0 0 0 / 0.9); }
+.nhan-bd span { display: inline-block; margin-top: 2px; padding: 0 5px; border-radius: 4px; background: rgb(255 255 255 / 0.93); color: #1F1A1A; font-size: 11px; font-weight: 700; }
+
+/* Mục Chỉ tiêu Đề án 06: phông Roboto, số canh đều */
+.chu-ct, .chu-ct button, .chu-ct input, .chu-ct select, .chu-ct .so { font-family: "Roboto", "Segoe UI", Arial, sans-serif; }
+.chu-ct .so { font-variant-numeric: tabular-nums; }

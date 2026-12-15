@@ -1,12 +1,14 @@
-import { useEffect, useMemo, useState } from 'react';
-import { FileSpreadsheet, Layers, Upload, LayoutGrid, Pencil, Plus, Save, Settings2 } from 'lucide-react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
+import { ClipboardList, Download, FileSpreadsheet, Layers, Map as IconBanDo, Upload, LayoutGrid, Pencil, Plus, Save, Settings2, SquarePen } from 'lucide-react';
 import { laQuanTri, useAuth } from '../lib/auth';
 import { loiDe, supabase } from '../lib/supabase';
 import { kq, useDuLieu } from '../lib/useDuLieu';
 import { homNayVN, ngay as dinhNgay } from '../lib/dinhDang';
-import { docFileKetQua, xuatFileKetQua, type KetQuaVanDong } from '../lib/fileChiTieuTdp';
+import { docFileKetQua, xuatFileKetQua, xuatFileMauKetQua, type KetQuaVanDong } from '../lib/fileChiTieuTdp';
 import TongHopDA06, { type THGhi, type THGiao, type THTinh, type THVd } from '../components/TongHopDA06';
 import ChiTietChiTieuDA06 from '../components/ChiTietChiTieuDA06';
+import { NhapTrucTiep, TheoDoiNhap } from '../components/NhapChiTieuDA06';
+const BanDo3D = lazy(() => import('../components/BanDo3D'));
 import { Chip, cx, DangTai, HopLoi, HopThoai, lopO, Nut, O, The, TieuDeTrang } from '../components/ui';
 
 // ===== Kiểu dữ liệu =====
@@ -34,7 +36,8 @@ export default function ChiTieuTdp() {
   const { hoSo } = useAuth();
   const nen = useDuLieu(taiNen, []);
   const [maCt, setMaCt] = useState<string>('');
-  const [tab, setTab] = useState<'tong_hop' | 'tong_quan' | 'thiet_lap'>('tong_hop');
+  type Tab = 'tong_hop' | 'tong_quan' | 'ban_do' | 'nhap' | 'theo_doi' | 'thiet_lap';
+  const [tab, setTab] = useState<Tab>(() => { const q = new URLSearchParams(window.location.search).get('tab'); return (['tong_quan', 'ban_do', 'nhap', 'theo_doi', 'thiet_lap'].includes(q ?? '') ? q : 'tong_hop') as Tab; });
 
   const dsCt = (nen.data?.ct ?? []).filter((c) => c.hoat_dong || laQuanTri(hoSo));
   useEffect(() => { if (!maCt && dsCt.length) { const q = new URLSearchParams(window.location.search).get('ct'); setMaCt(dsCt.find((c) => c.ma === q)?.ma ?? dsCt[0].ma); } }, [dsCt.length]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -79,6 +82,12 @@ export default function ChiTieuTdp() {
       });
     } catch (e) { alert(loiDe(e)); } finally { setDangXuat(false); }
   };
+  const taiMau = async () => {
+    try {
+      const cts = (nen.data?.ct ?? []).filter((c) => c.hoat_dong && nhapDuoc(c));
+      await xuatFileMauKetQua({ ngay: homNayVN(), dsTo: nen.data?.to ?? [], dsCt: cts.length ? cts : (nen.data?.ct ?? []).filter((c) => c.hoat_dong), tenFile: `Mau nhap so lieu DA06 ngay ${homNayVN().split('-').reverse().join('.')}.xlsx` });
+    } catch (e) { alert(loiDe(e)); }
+  };
   const tenChuTri = ct?.chu_tri_id ? nen.data?.dv.find((d) => d.id === ct.chu_tri_id)?.ten ?? '—' : 'Chưa giao';
 
   if (nen.dangTai && !nen.data) return <DangTai />;
@@ -88,17 +97,20 @@ export default function ChiTieuTdp() {
   const cacTab = [
     { k: 'tong_hop' as const, ten: 'Tổng hợp', icon: <Layers className="h-4 w-4" /> },
     { k: 'tong_quan' as const, ten: 'Theo chỉ tiêu', icon: <LayoutGrid className="h-4 w-4" /> },
+    { k: 'ban_do' as const, ten: 'Bản đồ 3D', icon: <IconBanDo className="h-4 w-4" /> },
+    ...(coQuyenNhapFile ? [{ k: 'nhap' as const, ten: 'Nhập số liệu', icon: <SquarePen className="h-4 w-4" /> }] : []),
+    { k: 'theo_doi' as const, ten: 'Theo dõi nhập liệu', icon: <ClipboardList className="h-4 w-4" /> },
     ...(laQuanTri(hoSo) ? [{ k: 'thiet_lap' as const, ten: 'Thiết lập', icon: <Settings2 className="h-4 w-4" /> }] : []),
   ];
 
   return (
-    <>
+    <div className="chu-ct flex flex-col gap-4">
       <TieuDeTrang tren="Đề án 06 · theo tổ dân phố" ten="Theo dõi tiến độ thực hiện chỉ tiêu" phai={<>
         <Nut icon={<FileSpreadsheet className="h-4 w-4" />} dangChay={dangXuat} onClick={xuat} disabled={!ngayMoi} title={ngayMoi ? `Xuất kết quả ngày ${nd(ngayMoi)}` : 'Chưa có số liệu'}>Xuất file kết quả</Nut>
         {coQuyenNhapFile && <Nut kieu="chinh" icon={<Upload className="h-4 w-4" />} onClick={() => setMoFile(true)}>Nhập từ file</Nut>}
       </>} />
       {moFile && <NhapFile dsCt={nen.data?.ct ?? []} dsTo={dsTo} quanTri={laQuanTri(hoSo)} nhapDuoc={nhapDuoc} dong={() => setMoFile(false)}
-        xong={async () => { setMoFile(false); await nen.taiLai(); await th.taiLai(); setTab('tong_hop'); }} />}
+        xong={async () => { setMoFile(false); await nen.taiLai(); await th.taiLai(); if (tab !== 'nhap') setTab('tong_hop'); }} />}
       <div className="flex flex-wrap gap-2">
         {cacTab.map((t) => (
           <button key={t.k} onClick={() => setTab(t.k)}
@@ -108,7 +120,7 @@ export default function ChiTieuTdp() {
         ))}
       </div>
 
-      {tab !== 'thiet_lap' && tab !== 'tong_hop' && (
+      {tab === 'tong_quan' && (
         <The className="grid gap-3 p-4 sm:grid-cols-[2fr_1fr] lg:grid-cols-[2.2fr_1fr_1.4fr]">
           <O nhan="Chỉ tiêu theo dõi">
             <select className={lopO} value={maCt} onChange={(e) => setMaCt(e.target.value)}>
@@ -128,9 +140,21 @@ export default function ChiTieuTdp() {
       {ct && tab === 'tong_quan' && (th.loi ? <HopLoi loi={th.loi} taiLai={th.taiLai} /> : !th.data ? <DangTai /> : (
         <ChiTietChiTieuDA06 key={ct.ma} du={{ dsCt: [ct], dsTo, tinh: th.data.tinh.filter((x) => x.chi_tieu === ct.ma), vanDong: th.data.vanDong.filter((x) => x.chi_tieu === ct.ma), ghiChu: th.data.ghiChu, giao: th.data.giao.filter((x) => x.chi_tieu === ct.ma) }} />
       ))}
+      {tab === 'ban_do' && (th.loi ? <HopLoi loi={th.loi} taiLai={th.taiLai} /> : !th.data ? <DangTai /> : (
+        <Suspense fallback={<DangTai chu="Đang tải bản đồ…" />}><BanDo3D du={{ dsCt: dsCt.filter((c) => c.hoat_dong), dsTo, ...th.data }} /></Suspense>
+      ))}
+      {tab === 'nhap' && coQuyenNhapFile && (th.loi ? <HopLoi loi={th.loi} taiLai={th.taiLai} /> : !th.data ? <DangTai /> : <>
+        <div className="flex flex-wrap items-center gap-2 text-[0.8125rem] text-mo">
+          <span>Nhập trực tiếp bên dưới, hoặc dùng file mẫu:</span>
+          <Nut icon={<Download className="h-4 w-4" />} onClick={taiMau}>Tải file mẫu</Nut>
+          <Nut icon={<Upload className="h-4 w-4" />} onClick={() => setMoFile(true)}>Nhập từ file mẫu</Nut>
+        </div>
+        <NhapTrucTiep dsCt={dsCt} dsTo={dsTo} du={th.data} nhapDuoc={nhapDuoc} xong={th.taiLai} />
+      </>)}
+      {tab === 'theo_doi' && <TheoDoiNhap dsCt={dsCt} dv={dv} quanTri={laQuanTri(hoSo)} />}
       {tab === 'thiet_lap' && laQuanTri(hoSo) && <ThietLap dsCt={nen.data?.ct ?? []} dsTo={dsTo} dv={dv} taiLai={nen.taiLai} giao={th.data?.giao ?? []} tongHeThong={(ma) => { const r = (th.data?.tinh ?? []).filter((x) => x.chi_tieu === ma && x.mau_so).sort((a, b) => b.ngay.localeCompare(a.ngay))[0]; return r?.mau_so ?? null; }} nhapDuoc={nhapDuoc} taiLaiGiao={th.taiLai} />}
       {!dsCt.length && <The className="p-5 text-sm text-mo">Chưa có chỉ tiêu nào. Cơ quan Thường trực thêm chỉ tiêu ở thẻ Thiết lập.</The>}
-    </>
+    </div>
   );
 }
 

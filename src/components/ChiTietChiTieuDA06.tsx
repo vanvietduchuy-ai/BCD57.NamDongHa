@@ -4,11 +4,11 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CheckCircle2, Flag, Hourglass, Target, TrendingUp } from 'lucide-react';
 import { ngay as nd } from '../lib/dinhDang';
-import { DemSo, mauKetQua, ranh3D, thanh3D, ptVN, soVN, tachGhiChu, tenNganTo, useBeRong, VongTyLe, type MauKQ } from './ChiTieuDA06';
+import { DemSo, mauKetQua, NenDong, ranh3D, thanh3D, ptVN, soVN, tachGhiChu, tenNganTo, useBeRong, VongTyLe, type MauKQ } from './ChiTieuDA06';
 import { cx } from './ui';
-import BanDoTdp3D from './BanDoTdp3D';
 import type { DuLieuTH } from './TongHopDA06';
 
+const HUY = ['#D4A017', '#9AA3AD', '#B5733A'];
 const canThem = (mau: number, da: number, muc: number) => Math.max(0, Math.ceil(mau * muc - da));
 const dau = (n: number) => (n > 0 ? '+' : n < 0 ? '−' : '') + soVN(Math.abs(n));
 
@@ -17,7 +17,6 @@ export default function ChiTietChiTieuDA06({ du }: { du: DuLieuTH }) {
   const c = dsCt[0];
   const cacNgay = useMemo(() => [...new Set([...tinh.map((x) => x.ngay), ...vanDong.map((x) => x.ngay)])].sort(), [tinh, vanDong]);
   const [ngay, setNgay] = useState('');
-  const [xem, setXem] = useState<'ban_do' | 'bang'>('ban_do');
   useEffect(() => { setNgay(cacNgay[cacNgay.length - 1] ?? ''); }, [cacNgay]);
   if (!cacNgay.length) return <div className="rounded-2xl border border-vien bg-white p-6 text-center text-sm text-mo"><div className="text-base font-bold text-do">{c.ten}</div><div className="mt-1">Chỉ tiêu {ptVN(c.nguong * 100, 0)} · chưa có số liệu. Số liệu cập nhật khi cơ quan chủ trì nhập file kết quả hằng ngày.</div></div>;
   if (!ngay) return null;
@@ -76,7 +75,7 @@ export default function ChiTietChiTieuDA06({ du }: { du: DuLieuTH }) {
 
   const nhanXet: ReactNode = (
     <>
-      <b className="text-den">Nhận xét ngày {nd(dN ?? ngay)}:</b> toàn phường đạt <b>{soVN(D)}/{soVN(M)} ({ptVN(TL, 2)})</b>
+      <b>Nhận xét ngày {nd(dN ?? ngay)}:</b> toàn phường đạt <b>{soVN(D)}/{soVN(M)} ({ptVN(TL, 2)})</b>
       {tang != null && dT ? <>, {tang >= 0 ? 'tăng' : 'giảm'} <b>{soVN(Math.abs(tang))}</b> so với ngày {nd(dT)}</> : null}
       {mucGan ? <>; để đạt {ptVN(mucGan[0] * 100, 0)}{mucGan[1] ? ` (${mucGan[1]})` : ''} cần thêm <b>{soVN(canThem(M, D, mucGan[0]))}</b></> : <>; <b>đã đạt chỉ tiêu</b></>}.
       {coVd && xepVd.length > 1 && <> Theo báo cáo của tổ: {xepVd[0].ten} có tỷ lệ hoàn thành cao nhất, {xepVd[xepVd.length - 1].ten} thấp nhất.</>}
@@ -85,58 +84,63 @@ export default function ChiTietChiTieuDA06({ du }: { du: DuLieuTH }) {
   );
 
   const the = [
-    { n: 'Tổng số phải thực hiện', v: <DemSo n={M} />, p: 'Toàn phường', i: <Target className="h-5 w-5" />, c: '', vc: 'text-den' },
-    { n: `Chỉ tiêu giao (${ptVN(muc * 100, 0)})`, v: <DemSo n={chiTieuNguoi} />, p: toiThieu != null ? `Tối thiểu ${ptVN(toiThieu * 100, 0)} = ${soVN(Math.ceil(M * toiThieu))}` : 'Số người cần đạt', i: <Flag className="h-5 w-5" />, c: '', vc: 'text-den' },
-    { n: 'Đã thực hiện', v: <DemSo n={D} />, p: `${ptVN(TL, 2)} tổng số`, i: <CheckCircle2 className="h-5 w-5" />, c: '', vc: 'text-den' },
-    { n: 'Chưa thực hiện', v: <DemSo n={Math.max(0, M - D)} />, p: mucGan ? `Cần thêm ${soVN(canThem(M, D, mucGan[0]))} để đạt ${ptVN(mucGan[0] * 100, 0)}` : 'Đã đạt chỉ tiêu', i: <Hourglass className="h-5 w-5" />, c: '', vc: 'text-den' },
-    { n: 'Thực hiện trong ngày', v: tang != null ? <DemSo n={tang} kieu="dau" /> : '—', p: tang != null && dT ? `So với ${nd(dT)}` : 'Cần số liệu 2 ngày', i: <TrendingUp className="h-5 w-5" />, c: '', vc: tang != null && tang < 0 ? 'text-nguy' : 'text-[#15803D]' },
+    { n: 'Tổng số phải thực hiện', v: <DemSo n={M} />, p: 'Số liệu hệ thống', i: <Target className="h-5 w-5" />, c: 'bg-do/10 text-do', vc: 'text-do' },
+    { n: `Chỉ tiêu giao (${ptVN(muc * 100, 0)})`, v: <DemSo n={chiTieuNguoi} />, p: toiThieu != null ? `Tối thiểu ${ptVN(toiThieu * 100, 0)} = ${soVN(Math.ceil(M * toiThieu))}` : 'Số người cần đạt', i: <Flag className="h-5 w-5" />, c: 'bg-[#FFF6DD] text-[#B98A12]', vc: 'text-[#B98A12]' },
+    { n: 'Đã thực hiện', v: <DemSo n={D} />, p: `${ptVN(TL, 2)} tổng số`, i: <CheckCircle2 className="h-5 w-5" />, c: 'bg-[#E6F5EC] text-[#1E9E5A]', vc: 'text-[#1E9E5A]' },
+    { n: 'Chưa thực hiện', v: <DemSo n={Math.max(0, M - D)} />, p: mucGan ? `Cần thêm ${soVN(canThem(M, D, mucGan[0]))} để đạt ${ptVN(mucGan[0] * 100, 0)}` : 'Đã đạt chỉ tiêu', i: <Hourglass className="h-5 w-5" />, c: 'bg-[#FDF0E1] text-[#D9822B]', vc: 'text-[#D9822B]' },
+    { n: 'Thực hiện trong ngày', v: tang != null ? <DemSo n={tang} kieu="dau" /> : '—', p: tang != null && dT ? `So với ${nd(dT)}` : 'Cần số liệu 2 ngày', i: <TrendingUp className="h-5 w-5" />, c: 'bg-[#E9F1FB] text-[#2E6FC4]', vc: 'text-[#2E6FC4]' },
   ];
 
   return (
     <div className="flex flex-col gap-4">
-      {/* Đầu thẻ: tên chỉ tiêu, ngày số liệu, các số chính, nhận xét */}
-      <section className="hien-trang rounded-xl border border-vien bg-white">
-        <div className="flex flex-col gap-3 px-4 pb-3 pt-4 sm:flex-row sm:items-end sm:justify-between sm:px-5">
+      {/* Banner */}
+      <section className="noi-len-hero relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#6E1212] via-[#8B1A1A] to-[#B23A22] p-5 text-white sm:p-7">
+        <NenDong />
+        <div className="relative flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
           <div className="min-w-0">
-            <div className="text-xs text-mo">Chỉ tiêu Đề án 06 · Phường Nam Đông Hà</div>
-            <h2 className="m-0 mt-1 text-[1.1875rem] font-bold leading-snug text-den sm:text-[1.375rem]">{c.ten}</h2>
-            <div className="mt-1 text-[0.8125rem] text-mo">Mức giao <b className="text-den">{ptVN(muc * 100, 0)}</b>{toiThieu != null && <>, tối thiểu <b className="text-den">{ptVN(toiThieu * 100, 0)}</b></>} · Nguồn: số liệu hệ thống</div>
-          </div>
-          <label className="flex shrink-0 items-center gap-2 text-[0.8125rem] text-mo">
-            Ngày số liệu
-            <select value={ngay} onChange={(e) => setNgay(e.target.value)} className="min-h-9 rounded-md border border-vien-2 bg-white px-2 font-semibold text-den">
-              {[...cacNgay].reverse().map((d) => <option key={d} value={d}>{nd(d)}</option>)}
-            </select>
-          </label>
-        </div>
-        <div className="grid grid-cols-2 gap-px border-t border-vien bg-vien sm:grid-cols-3 lg:grid-cols-6">
-          <div className="col-span-2 bg-white px-4 py-3 sm:col-span-3 sm:px-5 lg:col-span-1">
-            <div className="text-xs text-mo">Tỷ lệ hoàn thành</div>
-            <div className="flex items-baseline gap-2">
-              <span className="so text-[2rem] font-bold leading-tight" style={{ color: mk.dam }}>{nay ? <DemSo n={TL} kieu="pt" le={2} /> : '—'}</span>
-              {nay && <span className="rounded px-1.5 py-0.5 text-[11px] font-semibold" style={{ background: mk.nen, color: mk.dam }}>{TL >= muc * 100 ? 'Đạt' : mk.nhan}</span>}
+            <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#F0C9C4]">◉ Ban Chỉ đạo 57 · Phường Nam Đông Hà</div>
+            <h2 className="m-0 mt-2 max-w-[640px] text-[1.375rem] font-extrabold leading-tight sm:text-[2rem]">Tiến độ {c.ten.charAt(0).toLowerCase() + c.ten.slice(1)}</h2>
+            <p className="mt-2 text-[0.875rem] text-[#F6DCD8]">Chỉ tiêu <b className="text-[#FFD56A]">{ptVN(muc * 100, 0)}</b>{toiThieu != null && <> · tối thiểu <b className="text-[#FFD56A]">{ptVN(toiThieu * 100, 0)}</b></>} · số liệu hệ thống</p>
+            <div className="mt-3 flex flex-wrap gap-2 text-[0.8125rem]">
+              <select value={ngay} onChange={(e) => setNgay(e.target.value)} className="min-h-9 rounded-lg border border-white/30 bg-white/15 px-2.5 font-semibold text-white [&>option]:text-den">
+                {[...cacNgay].reverse().map((d) => <option key={d} value={d}>📅 {nd(d)}</option>)}
+              </select>
+              {dT && <span className="rounded-lg border border-white/25 bg-white/15 px-2.5 py-1.5 font-semibold">So với {nd(dT)}</span>}
+              {nay && <span className="rounded-lg px-2.5 py-1.5 font-bold shadow-sm" style={{ background: mk.nen, color: mk.dam }}>{TL >= muc * 100 ? 'Đạt chỉ tiêu' : mk.nhan}</span>}
             </div>
-            {tang != null && dT && <div className="text-xs text-mo"><span className={tang >= 0 ? 'text-[#15803D]' : 'text-nguy'}>{tang >= 0 ? '▲' : '▼'} {tangTl != null ? `${Math.abs(tangTl).toFixed(2).replace('.', ',')} điểm %` : ''}</span> so với {nd(dT)}</div>}
           </div>
-          {the.map((k, i) => (
-            <div key={k.n} className={cx('bg-white px-4 py-3 sm:px-5', i === 4 && 'col-span-2 lg:col-span-1')}>
-              <div className="text-xs text-mo">{k.n}</div>
-              <div className={cx('so text-[1.375rem] font-bold leading-tight', k.vc)}>{k.v}</div>
-              <div className="text-[11px] text-mo">{k.p}</div>
-            </div>
-          ))}
+          <div className="shrink-0 text-left md:text-right">
+            <div className="so text-[3.25rem] font-extrabold leading-none sm:text-[4rem]" style={{ color: TL >= muc * 100 ? '#86EFAC' : '#FFD56A', textShadow: '0 4px 18px rgba(0,0,0,.35)' }}>{nay ? <DemSo n={TL} kieu="pt" /> : '—'}</div>
+            <div className="mt-1 text-sm text-[#F6DCD8]">Toàn phường hoàn thành</div>
+            {tang != null && <div className={cx('mt-1 text-xs font-bold', tang >= 0 ? 'text-[#BBF7D0]' : 'text-[#FECACA]')}>{tang >= 0 ? '▲' : '▼'} {soVN(Math.abs(tang))} · {tangTl != null ? `${tangTl >= 0 ? '+' : ''}${tangTl.toFixed(2).replace('.', ',')} điểm %` : ''}</div>}
+          </div>
         </div>
-        <div className="border-t border-vien px-4 py-3 text-[0.8125rem] leading-relaxed text-mo-2 sm:px-5">{nhanXet}</div>
       </section>
+
+      {/* Thẻ số — toàn bộ là số liệu hệ thống */}
+      <div className="xep-hang grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        {the.map((k, i) => (
+          <div key={k.n} className={cx('bg-white flex items-center gap-2.5 rounded-2xl border border-vien p-3 sm:gap-3 sm:p-3.5', i === 4 && 'col-span-2 sm:col-span-1')}>
+            <span className={cx('flex h-9 w-9 shrink-0 sm:h-10 sm:w-10 items-center justify-center rounded-xl', k.c)}>{k.i}</span>
+            <div className="min-w-0">
+              <div className="text-xs leading-tight text-mo">{k.n}</div>
+              <div className={cx('so text-[1.375rem] font-extrabold leading-tight sm:text-[1.5rem]', k.vc)}>{k.v}</div>
+              <div className="text-[11px] leading-tight text-mo">{k.p}</div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      <div className="rounded-2xl border border-[#F2DFA8] bg-[#FFF8E6] px-4 py-3 text-[0.875rem] leading-relaxed text-[#5a4610]">{nhanXet}</div>
 
       {/* Biểu đồ 1: cơ cấu hiện tại · Biểu đồ 2: diễn biến theo ngày */}
       <div className="grid gap-4 md:grid-cols-[280px_minmax(0,1fr)] lg:grid-cols-[320px_minmax(0,1fr)]">
-        <section className="flex flex-col rounded-xl border border-vien bg-white p-4 sm:p-5">
-          <h3 className="m-0 text-[0.9375rem] font-semibold">Cơ cấu thực hiện</h3>
+        <section className="bg-white flex flex-col rounded-2xl border border-vien p-4 sm:p-5">
+          <h3 className="m-0 text-[0.9375rem] font-bold">Kết quả thực hiện</h3>
           <div className="flex justify-center py-4">
-            <VongTyLe tl={TL} mau={mk.chinh} nen="#EEE9E6" co={150} day={10}>
-              <span className="so text-[1.5rem] font-bold leading-none text-den">{ptVN(TL)}</span>
-              <span className="mt-1 text-[11px] text-mo">đã thực hiện</span>
+            <VongTyLe tl={TL} mau={mk.chinh} nen="#EEE9E6" co={168} day={12}>
+              <span className="so text-[1.75rem] font-extrabold leading-none" style={{ color: mk.dam }}><DemSo n={TL} kieu="pt" /></span>
+              <span className="mt-1 text-xs font-semibold" style={{ color: mk.chinh }}>{TL >= muc * 100 ? 'Đạt chỉ tiêu' : mk.nhan}</span>
             </VongTyLe>
           </div>
           {cacMuc.map(([m, nhan]) => {
@@ -149,18 +153,9 @@ export default function ChiTietChiTieuDA06({ du }: { du: DuLieuTH }) {
 
       {/* Biểu đồ 3: xếp hạng tổ theo báo cáo vận động + bảng chi tiết */}
       {coVd && <>
-        <div className="mt-1 flex flex-wrap items-baseline gap-x-2"><h3 className="m-0 text-[1rem] font-semibold text-den">Kết quả theo tổ dân phố</h3><span className="text-xs text-mo">Số tổ báo cáo đến ngày {nd(dVd!)}</span>
-          <div className="ml-auto inline-flex overflow-hidden rounded-md border border-vien-2 text-[0.8125rem]">
-            <button onClick={() => setXem('ban_do')} className={cx('px-3 py-1', xem === 'ban_do' ? 'bg-do text-white' : 'bg-white text-mo-2')}>Bản đồ</button>
-            <button onClick={() => setXem('bang')} className={cx('px-3 py-1', xem === 'bang' ? 'bg-do text-white' : 'bg-white text-mo-2')}>Bảng</button>
-          </div></div>
-        {chuaBc.length > 0 && <div className="rounded-md border-l-[3px] border-nguy bg-white px-3 py-2 text-[0.8125rem] text-mo-2"><b className="text-nguy">{chuaBc.length}/{dsTo.length}</b> tổ chưa báo cáo đủ: {chuaBc.map((x) => x.ten).join(', ')}.</div>}
-        {xem === 'ban_do' && <section className="rounded-xl border border-vien bg-white p-3 sm:p-4">
-          <BanDoTdp3D muc={muc * 100} toiThieu={toiThieu != null ? toiThieu * 100 : null}
-            ds={dong.map((x) => ({ ma: x.to.ma, ten: x.ten, tl: x.tl, da: x.vd, phai: x.phai, thieu: x.thieu }))} />
-          {!coGiao && <div className="mt-1 text-[11px] text-mo">Số phải thực hiện của tổ đang tạm phân bổ theo số hộ (≈).</div>}
-        </section>}
-        {xem === 'bang' && <section className="overflow-hidden rounded-xl border border-vien bg-white">
+        <h3 className="m-0 text-[0.8125rem] font-extrabold uppercase tracking-wide text-do">Kết quả theo tổ dân phố · {nd(dVd!)}<span className="ml-2 font-semibold normal-case tracking-normal text-mo sm:hidden">(đã thực hiện/phải thực hiện)</span></h3>
+        {chuaBc.length > 0 && <div className="rounded-xl border border-[#FCA5A5] bg-nguy-nhat px-4 py-2.5 text-[0.8125rem] text-nguy"><b>{chuaBc.length}/{dsTo.length}</b> tổ chưa báo cáo đủ: {chuaBc.map((x) => x.ten).join(', ')}.</div>}
+        <section className="overflow-hidden rounded-2xl border border-vien bg-white">
           {/* Điện thoại: danh sách gọn */}
           <div className="divide-y divide-vien sm:hidden">
             {hang.map((x, i) => {
@@ -168,8 +163,8 @@ export default function ChiTietChiTieuDA06({ du }: { du: DuLieuTH }) {
               return (
                 <div key={x.to.ma} className="flex flex-col gap-1.5 px-3 py-2.5">
                   <div className="flex items-center gap-2 text-[0.875rem]">
-                    <span className="w-[22px] shrink-0 text-center text-xs font-semibold text-mo">{i + 1}</span>
-                    <span className="min-w-0 flex-1 truncate font-semibold text-den">{x.ten}</span>
+                    {i < 3 && x.vd != null ? <span className="inline-flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-full text-[11px] font-extrabold text-white shadow" style={{ background: HUY[i] }}>{i + 1}</span> : <span className="w-[22px] shrink-0 text-center text-xs font-semibold text-mo">{i + 1}</span>}
+                    <span className="min-w-0 flex-1 truncate font-bold text-do">{x.ten}</span>
                     <b className="so" style={{ color: m.dam }}>{x.vd != null ? soVN(x.vd) : '—'}</b>
                     {x.phai != null && <span className="so text-xs text-mo">/{soVN(x.phai)}</span>}
                   </div>
@@ -183,11 +178,11 @@ export default function ChiTietChiTieuDA06({ du }: { du: DuLieuTH }) {
                 </div>
               );
             })}
-            <div className="flex items-center gap-2 bg-nen-2 px-3 py-2.5 text-[0.875rem] font-bold text-den"><span className="flex-1 pl-[30px]">Cộng các tổ</span><span className="so">{soVN(tongVd)}{tongPhai ? <span className="text-xs font-semibold text-mo">/{soVN(tongPhai)}</span> : null}</span><span className="so w-12 text-right text-xs">{tangVd != null ? dau(tangVd) : ''}</span></div>
+            <div className="flex items-center gap-2 bg-[#FAF5F4] px-3 py-2.5 text-[0.875rem] font-extrabold text-do"><span className="flex-1 pl-[30px]">Cộng các tổ</span><span className="so">{soVN(tongVd)}{tongPhai ? <span className="text-xs font-semibold text-mo">/{soVN(tongPhai)}</span> : null}</span><span className="so w-12 text-right text-xs">{tangVd != null ? dau(tangVd) : ''}</span></div>
           </div>
           <div className="hidden overflow-x-auto sm:block">
             <table className="w-full min-w-[900px] border-collapse text-[0.8125rem]">
-              <thead className="bg-nen-2 text-left text-[0.75rem] text-mo"><tr>
+              <thead className="bg-[#FAF5F4] text-left text-[0.75rem] text-mo"><tr>
                 <th className="w-12 px-2.5 py-2.5 text-center">Hạng</th><th className="px-2.5 py-2.5">Tổ dân phố</th>
                 <th className="px-2.5 py-2.5 text-right">Phải thực hiện{!coGiao && <span className="font-normal"> (≈)</span>}</th>
                 <th className="px-2.5 py-2.5 text-right">Đã thực hiện</th><th className="w-[30%] px-2.5 py-2.5">Tỷ lệ hoàn thành{vachGiao != null && <span className="ml-1 font-normal">(vạch: mức giao {ptVN(vachGiao, 0)})</span>}</th>
@@ -198,8 +193,8 @@ export default function ChiTietChiTieuDA06({ du }: { du: DuLieuTH }) {
                   const m = mkTo(x);
                   return (
                     <tr key={x.to.ma} className="border-t border-vien">
-                      <td className="px-2.5 py-2 text-center"><span className="font-semibold text-mo">{i + 1}</span></td>
-                      <td className="whitespace-nowrap px-2.5 py-2 font-semibold text-den">{x.ten}</td>
+                      <td className="px-2.5 py-2 text-center">{i < 3 && x.vd != null ? <span className="inline-flex h-[22px] w-[22px] items-center justify-center rounded-full text-[11px] font-extrabold text-white shadow" style={{ background: HUY[i] }}>{i + 1}</span> : <span className="font-semibold text-mo">{i + 1}</span>}</td>
+                      <td className="whitespace-nowrap px-2.5 py-2 font-bold text-do">{x.ten}</td>
                       <td className="so px-2.5 py-2 text-right">{x.phai != null ? soVN(x.phai) : '—'}</td>
                       <td className="so px-2.5 py-2 text-right font-semibold">{x.vd != null ? soVN(x.vd) : '—'}</td>
                       <td className="px-2.5 py-2"><div className="flex items-center gap-2"><Thanh pt={doDai(x)} m={m} vach={vachGiao} /><b className="so w-14 text-right" style={{ color: m.dam }}>{x.tl != null ? ptVN(x.tl) : '—'}</b></div></td>
@@ -210,7 +205,7 @@ export default function ChiTietChiTieuDA06({ du }: { du: DuLieuTH }) {
                   );
                 })}
               </tbody>
-              <tfoot><tr className="border-t border-vien bg-nen-2 font-bold text-den">
+              <tfoot><tr className="border-t border-vien bg-[#FAF5F4] font-extrabold text-do">
                 <td /><td className="px-2.5 py-2.5">Cộng các tổ</td>
                 <td className="so px-2.5 py-2.5 text-right">{tongPhai ? soVN(tongPhai) : '—'}</td>
                 <td className="so px-2.5 py-2.5 text-right">{soVN(tongVd)}</td>
@@ -225,7 +220,7 @@ export default function ChiTietChiTieuDA06({ du }: { du: DuLieuTH }) {
             {!coGiao && ' Số phải thực hiện (≈) đang tạm phân bổ tổng số toàn phường theo số hộ, chờ cơ quan chủ trì giao số cho từng tổ ở mục Thiết lập.'}
             {!dVdT && ' Cột "Trong ngày" theo tổ tự tính khi có file của 2 ngày liên tiếp.'}
           </div>
-        </section>}
+        </section>
       </>}
     </div>
   );
@@ -258,8 +253,8 @@ function DienBien({ ds, muc, toiThieu, mk }: { ds: { d: string; tl: number; tang
   const caoCot = (H - T - B) * 0.45;
   const buoc = Math.ceil(ds.length / Math.max(3, Math.floor(W / 70)));
   return (
-    <section ref={ref} className="flex min-w-0 flex-col gap-1 rounded-xl border border-vien bg-white p-4">
-      <div className="text-[0.9375rem] font-semibold">Diễn biến theo ngày</div>
+    <section ref={ref} className="bg-white flex min-w-0 flex-col gap-1 rounded-2xl border border-vien p-4">
+      <div className="text-sm font-bold">Diễn biến theo ngày</div>
       <div className="flex flex-wrap gap-3 text-xs text-mo">
         <span><i className="mr-1 inline-block h-0.5 w-4 align-middle" style={{ background: mk.chinh }} />Tỷ lệ toàn phường</span>
         <span><i className="mr-1 inline-block h-2.5 w-1.5 rounded-sm bg-[#16A34A]/60 align-middle" />Thực hiện trong ngày</span>

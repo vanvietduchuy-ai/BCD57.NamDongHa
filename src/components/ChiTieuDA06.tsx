@@ -125,7 +125,7 @@ export function TomTatDA06() {
   const { data } = useDuLieu(taiTomTat, []);
   if (!data || !data.length) return null;
   return (
-    <The className="flex min-w-0 flex-col gap-4 overflow-hidden p-4 sm:p-6">
+    <The className="chu-ct flex min-w-0 flex-col gap-4 overflow-hidden p-4 sm:p-6">
       <div className="flex flex-wrap items-center gap-2">
         <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-do/10 text-do"><TrendingUp className="h-5 w-5" /></span>
         <div className="min-w-0 flex-1">
