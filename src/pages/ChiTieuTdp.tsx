@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowDown, ArrowUp, ArrowUpDown, CheckCircle2, Clock3, Download, FileSpreadsheet, History, Layers, Trophy, Upload, Users, LayoutGrid, Pencil, Plus, Save, Settings2, Trash2 } from 'lucide-react';
+import { FileSpreadsheet, History, Layers, Upload, LayoutGrid, Pencil, Plus, Save, Settings2, Trash2 } from 'lucide-react';
 import { laQuanTri, useAuth } from '../lib/auth';
 import { loiDe, supabase } from '../lib/supabase';
 import { kq, useDuLieu } from '../lib/useDuLieu';
 import { homNayVN, ngay as dinhNgay } from '../lib/dinhDang';
 import { docFileKetQua, docFileTongHop, xuatFileTongHop, type KetQuaDoc, type KetQuaVanDong } from '../lib/fileChiTieuTdp';
-import { mucMau, VongTyLe } from '../components/ChiTieuDA06';
 import TongHopDA06, { type THGhi, type THSo, type THTinh, type THVd } from '../components/TongHopDA06';
 import { Chip, cx, DangTai, HopLoi, HopThoai, lopO, Nut, O, The, TieuDeTrang } from '../components/ui';
 
@@ -32,7 +31,6 @@ async function taiNen() {
   return { ct: kq(ct) as ChiTieu[], to: kq(to) as To[], dv: kq(dv) as DonVi[] };
 }
 
-type Dong = To & { mau: number; lam: number; tl: number; tang: number; tangTl: number; coSo: boolean; coTruoc: boolean; capNhat: string | null; ghiChu: string | null };
 
 export default function ChiTieuTdp() {
   const { hoSo } = useAuth();
@@ -125,14 +123,6 @@ export default function ChiTieuTdp() {
               {dsCt.map((c) => <option key={c.ma} value={c.ma}>{c.ten}{!c.hoat_dong ? ' (tạm ẩn)' : ''}</option>)}
             </select>
           </O>
-          {tab === 'tong_quan' && (
-            <O nhan="Ngày trích xuất">
-              <select className={lopO} value={ngayChon} onChange={(e) => setNgayChon(e.target.value)} disabled={!cacNgay.length}>
-                {!cacNgay.length && <option value="">Chưa có số liệu</option>}
-                {[...cacNgay].reverse().map((d) => <option key={d} value={d}>{nd(d)}</option>)}
-              </select>
-            </O>
-          )}
           <div className="flex flex-col justify-end gap-1 text-[0.8125rem]">
             <span className="text-mo">Cơ quan chủ trì nhập số liệu</span>
             <span className="font-bold text-do">{tenChuTri}</span>
@@ -145,293 +135,14 @@ export default function ChiTieuTdp() {
       ))}
       {tab !== 'tong_hop' && sl.loi && <HopLoi loi={sl.loi} taiLai={sl.taiLai} />}
       {tab !== 'thiet_lap' && sl.dangTai && !sl.data && <DangTai />}
-      {ct && tab === 'tong_quan' && th.data && (th.data.tinh.some((x) => x.chi_tieu === ct.ma) || th.data.vanDong.some((x) => x.chi_tieu === ct.ma)) && (
-        <>
-          <TongHopDA06 tieuDe={ct.ten} du={{ dsCt: [ct], dsTo, soLieu: th.data.soLieu.filter((x) => x.chi_tieu === ct.ma), tinh: th.data.tinh.filter((x) => x.chi_tieu === ct.ma), vanDong: th.data.vanDong.filter((x) => x.chi_tieu === ct.ma), ghiChu: th.data.ghiChu }} />
-        </>
-      )}
-      {ct && sl.data && tab === 'tong_quan' && <TongQuanCt ct={ct} dsTo={dsTo} so={sl.data.so} tinh={sl.data.tinh} cacNgay={cacNgay} ngayChon={ngayChon} duocNhap={duocNhap} moNhap={() => setTab('nhap')} gon={!!th.data && (th.data.tinh.some((x) => x.chi_tieu === ct.ma) || th.data.vanDong.some((x) => x.chi_tieu === ct.ma))} />}
+      {ct && tab === 'tong_quan' && (th.loi ? <HopLoi loi={th.loi} taiLai={th.taiLai} /> : !th.data ? <DangTai /> : (
+        <TongHopDA06 tieuDe={ct.ten} du={{ dsCt: [ct], dsTo, soLieu: th.data.soLieu.filter((x) => x.chi_tieu === ct.ma), tinh: th.data.tinh.filter((x) => x.chi_tieu === ct.ma), vanDong: th.data.vanDong.filter((x) => x.chi_tieu === ct.ma), ghiChu: th.data.ghiChu }} />
+      ))}
       {ct && sl.data && tab === 'lich_su' && <LichSuCt ct={ct} so={sl.data.so} tinh={sl.data.tinh} cacNgay={cacNgay} duocNhap={duocNhap} xem={(d) => { setNgayChon(d); setTab('tong_quan'); }} sua={(d) => { setNgayChon(d); setTab('nhap'); }} taiLai={sl.taiLai} />}
-      {ct && sl.data && tab === 'nhap' && duocNhap && <NhapCt key={ct.ma} ct={ct} dsTo={dsTo} so={sl.data.so} tinh={sl.data.tinh} ngayDau={ngayChon} xong={async (d) => { await sl.taiLai(); setNgayChon(d); setTab('tong_quan'); }} />}
+      {ct && sl.data && tab === 'nhap' && duocNhap && <NhapCt key={ct.ma} ct={ct} dsTo={dsTo} so={sl.data.so} tinh={sl.data.tinh} ngayDau={ngayChon} xong={async (d) => { await sl.taiLai(); await th.taiLai(); setNgayChon(d); setTab('tong_quan'); }} />}
       {tab === 'thiet_lap' && laQuanTri(hoSo) && <ThietLap dsCt={nen.data?.ct ?? []} dsTo={dsTo} dv={dv} taiLai={nen.taiLai} />}
       {!dsCt.length && <The className="p-5 text-sm text-mo">Chưa có chỉ tiêu nào. Cơ quan Thường trực thêm chỉ tiêu ở thẻ Thiết lập.</The>}
     </>
-  );
-}
-
-// ===== Tính số liệu theo ngày =====
-function tinhDong(dsTo: To[], so: SoLieu[], ngay: string, ngayTruoc: string | null, ct: ChiTieu): Dong[] {
-  const theo = (d: string | null) => new Map(so.filter((x) => x.ngay === d).map((x) => [x.to_dan_pho, x]));
-  const nay = theo(ngay), truoc = theo(ngayTruoc);
-  return dsTo.map((t) => {
-    const a = nay.get(t.ma), b = truoc.get(t.ma);
-    const mau = a?.mau_so || (ct.mau_so_ho ? t.so_ho : 0);
-    const lam = a?.da_lam ?? 0;
-    const tl = mau ? (lam / mau) * 100 : 0;
-    const tlTruoc = b && b.mau_so ? (b.da_lam / b.mau_so) * 100 : null;
-    return { ...t, mau, lam, tl, tang: a && b ? lam - b.da_lam : 0, tangTl: a && tlTruoc != null ? tl - tlTruoc : 0, coSo: !!a, coTruoc: !!b, capNhat: a?.cap_nhat ?? null, ghiChu: a?.ghi_chu ?? null };
-  });
-}
-const tong = (ds: Dong[]) => {
-  const co = ds.filter((x) => x.coSo);
-  const mau = co.reduce((s, x) => s + x.mau, 0), lam = co.reduce((s, x) => s + x.lam, 0);
-  return { mau, lam, tl: mau ? (lam / mau) * 100 : 0, tang: co.filter((x) => x.coTruoc).reduce((s, x) => s + x.tang, 0), soTo: co.length };
-};
-
-// ===== Tổng quan =====
-function TongQuanCt({ ct, dsTo, so: dsSo, tinh, cacNgay, ngayChon, duocNhap, moNhap, gon = false }: { ct: ChiTieu; dsTo: To[]; so: SoLieu[]; tinh: Tinh[]; cacNgay: string[]; ngayChon: string; duocNhap: boolean; moNhap: () => void; gon?: boolean }) {
-  const [sx, setSx] = useState<{ cot: keyof Dong | 'chua'; tang: boolean }>({ cot: 'tl', tang: true });
-  const [tim, setTim] = useState('');
-  if (!ngayChon) return (
-    <The className="flex flex-col items-start gap-3 p-5 text-sm text-mo">
-      Chưa có số liệu tỷ lệ theo danh sách rà soát của từng tổ dân phố.
-      {duocNhap && <Nut kieu="chinh" icon={<Plus className="h-4 w-4" />} onClick={moNhap}>Nhập số liệu ngày đầu tiên</Nut>}
-    </The>
-  );
-  const vt = cacNgay.indexOf(ngayChon);
-  const ngayTruoc = vt > 0 ? cacNgay[vt - 1] : null;
-  const ds = tinhDong(dsTo, dsSo, ngayChon, ngayTruoc, ct);
-  const co = ds.filter((x) => x.coSo);
-  const T = tong(ds);
-  const Tt = ngayTruoc ? tong(tinhDong(dsTo, dsSo, ngayTruoc, null, ct)) : null;
-  const nguong = ct.nguong * 100;
-  const hoanThanh = co.filter((x) => x.tl >= nguong).length;
-  const hoanThanhTruoc = ngayTruoc ? tinhDong(dsTo, dsSo, ngayTruoc, null, ct).filter((x) => x.coSo && x.tl >= nguong).length : null;
-  const caoHon = co.filter((x) => x.tl >= T.tl).length;
-  const tinhNay = tinh.find((x) => x.ngay === ngayChon) ?? null;
-  const chuaNhap = ds.filter((x) => !x.coSo);
-  const mau = (p: number) => (p >= nguong ? 'text-[#15803D]' : p >= T.tl ? 'text-cam' : 'text-nguy');
-  const nenThanh = (p: number) => (p >= nguong ? 'bg-[#16A34A]' : p >= T.tl ? 'bg-[#D97706]' : 'bg-nguy');
-  const danhGia = (x: Dong) => !x.coSo ? <Chip nen="bg-nen-3" chu="text-mo">Chưa nhập</Chip>
-    : x.tl >= nguong ? <Chip nen="bg-[#DCFCE7]" chu="text-[#15803D]">Hoàn thành</Chip>
-    : x.tl >= T.tl ? <Chip nen="bg-cam-nhat" chu="text-cam">Chưa hoàn thành</Chip>
-    : <Chip nen="bg-nguy-nhat" chu="text-nguy">Dưới TB phường</Chip>;
-  const muiTen = (n: number, le = 0, d = '') => n > 0 ? <span className="text-[#15803D]">▲ {le ? n.toFixed(le).replace('.', ',') : so(n)}{d}</span> : n < 0 ? <span className="text-nguy">▼ {le ? Math.abs(n).toFixed(le).replace('.', ',') : so(Math.abs(n))}{d}</span> : <span className="text-mo">— 0{d}</span>;
-
-  const giaTri = (x: Dong, c: keyof Dong | 'chua') => c === 'chua' ? x.mau - x.lam : x[c];
-  const bang = ds.filter((x) => !tim || x.ten.toLowerCase().includes(tim.toLowerCase()))
-    .sort((a, b) => { const va = giaTri(a, sx.cot), vb = giaTri(b, sx.cot); const k = typeof va === 'string' ? String(va).localeCompare(String(vb), 'vi') : Number(va) - Number(vb); return (sx.tang ? k : -k) || a.thu_tu - b.thu_tu; });
-  const Th = ({ c, ten, phai }: { c: keyof Dong | 'chua'; ten: string; phai?: boolean }) => (
-    <th className={cx('whitespace-nowrap px-2.5 py-2.5 font-semibold', phai && 'text-right')}>
-      <button className="inline-flex items-center gap-1 hover:text-do" onClick={() => setSx({ cot: c, tang: sx.cot === c ? !sx.tang : c === 'thu_tu' || c === 'ten' })}>
-        {ten}{sx.cot === c ? (sx.tang ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />) : <ArrowUpDown className="h-3 w-3 opacity-40" />}
-      </button>
-    </th>
-  );
-
-  // Xu hướng: tỷ lệ chung của phường qua các ngày
-  const xuHuong = cacNgay.map((d) => ({ d, ...tong(tinhDong(dsTo, dsSo, d, null, ct)), tb: tinh.find((x) => x.ngay === d)?.tb_tinh ?? null })).filter((x) => x.soTo);
-
-  const xuatExcel = async () => {
-    const XLSX = await import('xlsx');
-    const hang = [...ds].sort((a, b) => a.thu_tu - b.thu_tu).map((x, i) => ({
-      'STT': i + 1, 'Tổ dân phố': x.ten, 'Phụ trách': x.can_bo ?? '', 'Chỉ tiêu': x.mau, 'Đã thực hiện': x.coSo ? x.lam : '', 'Tỷ lệ (%)': x.coSo ? +x.tl.toFixed(2) : '',
-      'Chưa thực hiện': x.coSo ? Math.max(0, x.mau - x.lam) : '', 'Biến động thực hiện': x.coSo && x.coTruoc ? x.tang : '', 'Biến động tỷ lệ (điểm %)': x.coSo && x.coTruoc ? +x.tangTl.toFixed(2) : '',
-      'Đánh giá': !x.coSo ? 'Chưa nhập' : x.tl >= nguong ? 'Hoàn thành' : x.tl >= T.tl ? 'Chưa hoàn thành' : 'Chưa hoàn thành, thấp hơn TB phường', 'Ghi chú': x.ghiChu ?? '',
-    }));
-    hang.push({ 'STT': '' as unknown as number, 'Tổ dân phố': 'Toàn phường', 'Phụ trách': '', 'Chỉ tiêu': T.mau, 'Đã thực hiện': T.lam, 'Tỷ lệ (%)': +T.tl.toFixed(2), 'Chưa thực hiện': T.mau - T.lam, 'Biến động thực hiện': T.tang, 'Biến động tỷ lệ (điểm %)': Tt ? +(T.tl - Tt.tl).toFixed(2) : '', 'Đánh giá': '', 'Ghi chú': '' });
-    const ws = XLSX.utils.json_to_sheet(hang);
-    ws['!cols'] = [6, 26, 20, 10, 12, 10, 12, 14, 16, 30, 30].map((w) => ({ wch: w }));
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, 'Ket qua');
-    XLSX.writeFile(wb, `${ct.ma} ${ngayChon}.xlsx`);
-  };
-
-  const tinhTl = tinhNay && tinhNay.mau_so && tinhNay.da_lam != null ? (tinhNay.da_lam / tinhNay.mau_so) * 100 : null;
-  const the = [
-    { nhan: 'Luỹ kế thực hiện', gt: so(T.lam), phu: `Mục tiêu ${so(T.mau)}`, d: Tt ? muiTen(T.tang) : null, icon: <CheckCircle2 className="h-5 w-5" />, mau: 'bg-[#DCFCE7] text-[#15803D]' },
-    { nhan: 'Còn phải thực hiện', gt: so(Math.max(0, T.mau - T.lam)), phu: `${pt(Math.max(0, 100 - T.tl), 1)} chỉ tiêu`, d: null, icon: <Clock3 className="h-5 w-5" />, mau: 'bg-cam-nhat text-cam' },
-    { nhan: 'TDP hoàn thành chỉ tiêu', gt: <>{hoanThanh}<span className="text-base text-mo">/{dsTo.length}</span></>, phu: `Chưa hoàn thành ${dsTo.length - hoanThanh}`, d: hoanThanhTruoc != null ? muiTen(hoanThanh - hoanThanhTruoc) : null, icon: <Trophy className="h-5 w-5" />, mau: 'bg-[#FEF3C7] text-[#B45309]' },
-    { nhan: 'TDP từ trung bình phường trở lên', gt: <>{caoHon}<span className="text-base text-mo">/{co.length}</span></>, phu: `Thấp hơn trung bình ${co.length - caoHon}`, d: null, icon: <Users className="h-5 w-5" />, mau: 'bg-do/10 text-do' },
-  ];
-  const dauBang = [...co].sort((a, b) => b.tl - a.tl)[0];
-  const cuoiBang = [...co].sort((a, b) => a.tl - b.tl)[0];
-
-  return (
-    <>
-      {gon && (
-        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-vien bg-white p-4">
-          <div className="min-w-0 flex-1">
-            <h2 className="m-0 text-[0.8125rem] font-extrabold uppercase tracking-wide text-do">Tỷ lệ theo danh sách rà soát của các tổ dân phố · {nd(ngayChon)}</h2>
-            <div className="mt-1 text-[0.8125rem] text-mo">Tính trên danh sách rà soát của tổ (khác số toàn phường trên hệ thống ở trên) · <b className="so text-den">{so(T.lam)}/{so(T.mau)}</b> · <b className="so text-do">{pt(T.tl)}</b></div>
-          </div>
-          <Nut icon={<Download className="h-4 w-4" />} onClick={xuatExcel}>Xuất Excel</Nut>
-        </div>
-      )}
-      {/* Hero: vòng tỷ lệ lớn + tóm tắt */}
-      {!gon && <div className="noi-len-hero relative overflow-hidden rounded-3xl bg-gradient-to-br from-ink-3 via-ink to-ink-2 p-4 text-white sm:p-6">
-        <div className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-vang/20 blur-3xl" />
-        <div className="relative flex flex-col items-center gap-5 sm:flex-row sm:items-center sm:gap-7">
-          <VongTyLe tl={T.tl} mau="#F5C542" nen="rgba(255,255,255,.14)" co={168} day={16}>
-            <span className="so text-[2rem] font-extrabold leading-none text-vang">{pt(T.tl, 1)}</span>
-            <span className="mt-1 text-[11px] font-semibold uppercase tracking-wider text-[#F0C9C4]">toàn phường</span>
-          </VongTyLe>
-          <div className="flex min-w-0 flex-1 flex-col gap-2 text-center sm:text-left">
-            <div className="text-[11px] font-bold uppercase tracking-[0.14em] text-[#F0C9C4]">Ngày trích xuất {nd(ngayChon)}{ngayTruoc ? ` · so với ${nd(ngayTruoc)}` : ''}</div>
-            <h2 className="m-0 text-[1.25rem] font-extrabold leading-snug sm:text-[1.5rem]">{ct.ten}</h2>
-            <div className="flex flex-wrap justify-center gap-2 sm:justify-start">
-              <span className="rounded-full bg-white/12 px-3 py-1 text-[0.8125rem]"><b className="so">{so(T.lam)}</b> / {so(T.mau)} đã thực hiện</span>
-              {Tt && <span className={cx('rounded-full px-3 py-1 text-[0.8125rem] font-bold', T.tl - Tt.tl >= 0 ? 'bg-[#16A34A]/25 text-[#BBF7D0]' : 'bg-white/15 text-[#FECACA]')}>{T.tl - Tt.tl >= 0 ? '▲' : '▼'} {Math.abs(T.tl - Tt.tl).toFixed(2).replace('.', ',')} điểm % · {T.tang >= 0 ? '+' : ''}{so(T.tang)}</span>}
-            </div>
-            {dauBang && cuoiBang && dauBang !== cuoiBang && (
-              <div className="flex flex-wrap justify-center gap-x-4 gap-y-1 text-[0.8125rem] text-[#F0C9C4] sm:justify-start">
-                <span>🥇 Dẫn đầu: <b className="text-white">{tenNgan(dauBang.ten)}</b> {pt(dauBang.tl, 1)}</span>
-                <span>⚠ Thấp nhất: <b className="text-white">{tenNgan(cuoiBang.ten)}</b> {pt(cuoiBang.tl, 1)}</span>
-              </div>
-            )}
-          </div>
-          <div className="flex shrink-0 gap-2 sm:flex-col"><Nut icon={<Download className="h-4 w-4" />} onClick={xuatExcel}>Xuất Excel</Nut></div>
-        </div>
-        {tinhNay && (
-          <div className="relative mt-4 grid grid-cols-2 gap-2 border-t border-white/15 pt-4 lg:grid-cols-4">
-            <div className="col-span-2 lg:col-span-1"><div className="text-[11px] font-bold tracking-wider text-[#F0C9C4]">SỐ LIỆU HỆ THỐNG</div><div className="text-xs text-[#F0C9C4]">Toàn phường trên hệ thống / trang của tỉnh</div></div>
-            <div><div className="text-[11px] text-[#F0C9C4]">Toàn phường (hệ thống)</div><div className="so text-xl font-extrabold text-vang">{tinhTl != null ? pt(tinhTl) : '—'}</div></div>
-            <div><div className="text-[11px] text-[#F0C9C4]">Trung bình tỉnh</div><div className="so text-xl font-extrabold">{tinhNay.tb_tinh != null ? pt(Number(tinhNay.tb_tinh)) : '—'}</div>
-              {tinhNay.tb_tinh != null && tinhTl != null && <div className="text-[11px] text-[#F0C9C4]">{tinhTl - Number(tinhNay.tb_tinh) >= 0 ? 'Cao hơn' : 'Thấp hơn'} {Math.abs(tinhTl - Number(tinhNay.tb_tinh)).toFixed(2).replace('.', ',')} điểm</div>}</div>
-            <div className="col-span-2 lg:col-span-1">{tinhNay.danh_gia && <span className={cx('inline-block rounded-lg bg-white px-2.5 py-1 text-[0.8125rem] font-bold', /chưa/i.test(tinhNay.danh_gia) ? 'text-nguy' : 'text-[#15803D]')}>{tinhNay.danh_gia}</span>}</div>
-          </div>
-        )}
-      </div>}
-
-      <div className="xep-hang grid grid-cols-2 gap-3 lg:grid-cols-4">
-        {the.map((t) => (
-          <The key={t.nhan} as="div" className="the-noi flex flex-col gap-1 p-4">
-            <div className="flex items-center gap-2"><span className={cx('flex h-9 w-9 items-center justify-center rounded-xl', t.mau)}>{t.icon}</span><span className="text-[0.8125rem] leading-tight text-mo">{t.nhan}</span></div>
-            <span className="so mt-1 text-[1.625rem] font-extrabold leading-tight">{t.gt}</span>
-            <span className="text-xs text-mo">{t.phu}</span>
-            {t.d && <span className="mt-1 border-t border-vien pt-2 text-xs font-bold">{t.d}{ngayTruoc ? <span className="font-normal text-mo"> so với {nd(ngayTruoc)}</span> : null}</span>}
-          </The>
-        ))}
-      </div>
-      {chuaNhap.length > 0 && (
-        <div className="rounded-xl border border-[#F2DFA8] bg-cam-nhat px-4 py-2.5 text-[0.8125rem] text-cam-dam">
-          <b>{chuaNhap.length}/{dsTo.length}</b> tổ dân phố chưa có số liệu ngày {nd(ngayChon)}: {chuaNhap.map((x) => tenNgan(x.ten)).join(', ')}.
-        </div>
-      )}
-
-      {/* Bức tranh 16 tổ dân phố */}
-      <div className="flex flex-wrap items-end gap-2">
-        <h2 className="m-0 flex-1 text-[0.8125rem] font-extrabold uppercase tracking-wide text-do">Bức tranh {dsTo.length} tổ dân phố</h2>
-        <div className="flex flex-wrap gap-3 text-[11px] text-mo">
-          <span><i className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-[#16A34A] align-middle" />Đạt {pt(nguong, 0)}</span>
-          <span><i className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-[#D97706] align-middle" />Từ TB phường</span>
-          <span><i className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-nguy align-middle" />Dưới TB phường</span>
-        </div>
-      </div>
-      <div className="xep-hang grid grid-cols-2 gap-2.5 sm:grid-cols-4">
-        {[...ds].sort((a, b) => a.thu_tu - b.thu_tu).map((x) => {
-          const m = mucMau(x.tl, nguong, T.tl);
-          return (
-            <div key={x.ma} className={cx('the-noi relative flex flex-col gap-1.5 overflow-hidden rounded-2xl border bg-white p-3', x.coSo ? m.vien : 'border-vien')} title={x.ghiChu ?? undefined}>
-              <div className={cx('absolute inset-x-0 top-0 h-1', x.coSo ? m.nen : 'bg-nen-3')} />
-              <div className="flex items-center gap-1"><span className="min-w-0 flex-1 truncate text-[0.8125rem] font-bold">{tenNgan(x.ten)}</span>{x.coSo && x.coTruoc && x.tangTl !== 0 && <span className={cx('so text-[11px] font-bold', x.tangTl > 0 ? 'text-[#15803D]' : 'text-nguy')}>{x.tangTl > 0 ? '▲' : '▼'}{Math.abs(x.tangTl).toFixed(1).replace('.', ',')}</span>}</div>
-              <div className={cx('so text-[1.5rem] font-extrabold leading-none', x.coSo ? m.chu : 'text-mo')}>{x.coSo ? pt(x.tl, 1) : '—'}</div>
-              <div className="h-1.5 overflow-hidden rounded-full bg-[#F1EEE7]"><div className={cx('thanh-chay h-full rounded-full', m.nen)} style={{ width: `${Math.min(100, x.coSo ? x.tl : 0)}%` }} /></div>
-              <div className="so text-[11px] text-mo">{x.coSo ? <>{so(x.lam)} / {so(x.mau)} · còn {so(Math.max(0, x.mau - x.lam))}</> : 'Chưa có số liệu'}</div>
-            </div>
-          );
-        })}
-      </div>
-
-      {xuHuong.length > 1 && <XuHuong ds={xuHuong} nguong={nguong} />}
-
-      <h2 className="m-0 text-[0.8125rem] font-extrabold uppercase tracking-wide text-do">Phân tích xếp hạng tổ dân phố</h2>
-      <div className="grid gap-3 lg:grid-cols-3">
-        <XepHang tieuDe="Xếp hạng tỷ lệ" phu="Từ thấp đến cao" ds={[...co].sort((a, b) => a.tl - b.tl)} gt={(x) => x.tl} nhan={(x) => pt(x.tl, 1)} max={Math.max(100, ...co.map((x) => x.tl))} mau={(x) => nenThanh(x.tl)} />
-        <XepHang tieuDe="Biến động thực hiện" phu={ngayTruoc ? `So với ${nd(ngayTruoc)} · ít nhất trước` : 'Chưa có ngày trước để so sánh'} ds={[...co].filter((x) => x.coTruoc).sort((a, b) => a.tang - b.tang)} gt={(x) => Math.max(0, x.tang)} nhan={(x) => (x.tang > 0 ? '+' : '') + so(x.tang)} max={Math.max(1, ...co.map((x) => x.tang))} mau={(x) => (x.tang <= 0 ? 'bg-nguy' : 'bg-do')} />
-        <XepHang tieuDe="Biến động tỷ lệ" phu="Chênh lệch điểm % · ít nhất trước" ds={[...co].filter((x) => x.coTruoc).sort((a, b) => a.tangTl - b.tangTl)} gt={(x) => Math.max(0, x.tangTl)} nhan={(x) => (x.tangTl > 0 ? '+' : '') + x.tangTl.toFixed(2).replace('.', ',')} max={Math.max(0.01, ...co.map((x) => x.tangTl))} mau={(x) => (x.tangTl <= 0 ? 'bg-nguy' : 'bg-[#B98A12]')} />
-      </div>
-
-      <h2 className="m-0 text-[0.8125rem] font-extrabold uppercase tracking-wide text-do">Bảng chi tiết kết quả thực hiện</h2>
-      <The className="overflow-hidden">
-        <div className="flex flex-wrap items-center gap-2 p-3">
-          <span className="flex-1 text-sm font-bold">Danh sách kết quả theo tổ dân phố</span>
-          <input className={cx(lopO, 'min-h-10 w-56')} placeholder="Tìm tổ dân phố" value={tim} onChange={(e) => setTim(e.target.value)} />
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[980px] border-collapse text-[0.8125rem]">
-            <thead className="bg-nen-2 text-left text-[0.75rem] text-mo">
-              <tr>
-                <Th c="thu_tu" ten="STT" /><Th c="ten" ten="Tổ dân phố" /><th className="px-2.5 py-2.5 font-semibold">Phụ trách</th>
-                <Th c="mau" ten="Chỉ tiêu" phai /><Th c="lam" ten="Đã thực hiện" phai /><Th c="tl" ten="Tỷ lệ" phai /><Th c="chua" ten="Chưa thực hiện" phai />
-                <Th c="tang" ten="Biến động TH" phai /><Th c="tangTl" ten="Biến động tỷ lệ" phai /><th className="px-2.5 py-2.5 font-semibold">Đánh giá</th>
-              </tr>
-            </thead>
-            <tbody>
-              {bang.map((x, i) => (
-                <tr key={x.ma} className="border-t border-vien" title={x.ghiChu ?? undefined}>
-                  <td className="px-2.5 py-2 text-mo">{i + 1}</td>
-                  <td className="whitespace-nowrap px-2.5 py-2 font-bold text-do">{tenNgan(x.ten)}</td>
-                  <td className="px-2.5 py-2 text-mo">{x.can_bo ?? '—'}</td>
-                  <td className="so px-2.5 py-2 text-right">{x.coSo || x.mau ? so(x.mau) : '—'}</td>
-                  <td className="so px-2.5 py-2 text-right">{x.coSo ? so(x.lam) : '—'}</td>
-                  <td className={cx('so px-2.5 py-2 text-right font-extrabold', x.coSo ? mau(x.tl) : 'text-mo')}>{x.coSo ? pt(x.tl) : '—'}</td>
-                  <td className="so px-2.5 py-2 text-right">{x.coSo ? (x.mau > x.lam ? so(x.mau - x.lam) : '-') : '—'}</td>
-                  <td className="so px-2.5 py-2 text-right font-bold">{x.coSo && x.coTruoc ? muiTen(x.tang) : '—'}</td>
-                  <td className="so px-2.5 py-2 text-right font-bold">{x.coSo && x.coTruoc ? muiTen(x.tangTl, 2, '%') : '—'}</td>
-                  <td className="px-2.5 py-2">{danhGia(x)}</td>
-                </tr>
-              ))}
-            </tbody>
-            <tfoot className="bg-nen-2 font-extrabold text-do">
-              <tr className="border-t border-vien">
-                <td /><td className="whitespace-nowrap px-2.5 py-2.5">Toàn phường</td><td />
-                <td className="so px-2.5 py-2.5 text-right">{so(T.mau)}</td><td className="so px-2.5 py-2.5 text-right">{so(T.lam)}</td>
-                <td className="so px-2.5 py-2.5 text-right">{pt(T.tl)}</td><td className="so px-2.5 py-2.5 text-right">{so(Math.max(0, T.mau - T.lam))}</td>
-                <td className="so px-2.5 py-2.5 text-right">{Tt ? muiTen(T.tang) : '—'}</td><td className="so px-2.5 py-2.5 text-right">{Tt ? muiTen(T.tl - Tt.tl, 2, '%') : '—'}</td><td />
-              </tr>
-            </tfoot>
-          </table>
-        </div>
-        <div className="px-3 py-2 text-xs text-mo">Tỷ lệ chung tính trên các tổ đã có số liệu. Đánh giá so với mức chỉ tiêu {pt(nguong, 0)} và trung bình phường ({pt(T.tl)}).</div>
-      </The>
-    </>
-  );
-}
-
-function XepHang({ tieuDe, phu, ds, gt, nhan, max, mau }: { tieuDe: string; phu: string; ds: Dong[]; gt: (x: Dong) => number; nhan: (x: Dong) => string; max: number; mau: (x: Dong) => string }) {
-  return (
-    <The className="flex flex-col gap-2 p-4">
-      <div><div className="text-sm font-bold">{tieuDe}</div><div className="text-xs text-mo">{phu}</div></div>
-      {!ds.length && <div className="py-6 text-center text-xs text-mo">Chưa đủ số liệu</div>}
-      <div className="flex flex-col gap-1.5">
-        {ds.slice(0, 10).map((x) => (
-          <div key={x.ma} className="grid grid-cols-[104px_1fr_52px] items-center gap-2 text-xs">
-            <span className="truncate text-right text-mo-2">{tenNgan(x.ten)}</span>
-            <div className="h-3 overflow-hidden rounded bg-[#F1EEE7]"><div className={cx('h-full rounded', mau(x))} style={{ width: `${Math.max(2, Math.min(100, (gt(x) / max) * 100))}%` }} /></div>
-            <b className="so text-right">{nhan(x)}</b>
-          </div>
-        ))}
-      </div>
-    </The>
-  );
-}
-
-function XuHuong({ ds, nguong }: { ds: { d: string; tl: number; tb: number | null }[]; nguong: number }) {
-  const W = 1000, H = 220, L = 44, R = 16, Tp = 14, B = 30;
-  const gtri = [...ds.map((x) => x.tl), ...ds.flatMap((x) => (x.tb != null ? [Number(x.tb)] : [])), nguong];
-  const lo = Math.max(0, Math.floor((Math.min(...gtri) - 5) / 10) * 10), hi = Math.ceil((Math.max(...gtri) + 2) / 10) * 10;
-  const X = (i: number) => L + (ds.length === 1 ? 0 : (i * (W - L - R)) / (ds.length - 1));
-  const Y = (v: number) => Tp + ((hi - v) * (H - Tp - B)) / (hi - lo || 1);
-  const luoi = Array.from({ length: (hi - lo) / 10 + 1 }, (_, i) => lo + i * 10);
-  const coTb = ds.some((x) => x.tb != null);
-  const buoc = Math.ceil(ds.length / 12);
-  return (
-    <The className="flex flex-col gap-2 p-4">
-      <div className="flex flex-wrap items-start gap-2">
-        <div className="flex-1"><div className="text-sm font-bold">Diễn biến tỷ lệ thực hiện</div><div className="text-xs text-mo">Tỷ lệ chung của phường qua các ngày trích xuất</div></div>
-        <div className="flex gap-3 text-xs text-mo"><span><b className="text-do">—</b> Phường</span>{coTb && <span><b className="text-[#6B7280]">┅</b> TB tỉnh</span>}<span><b className="text-[#D4A017]">┅</b> Chỉ tiêu</span></div>
-      </div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Biểu đồ diễn biến tỷ lệ">
-        {luoi.map((v) => <g key={v}><line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} stroke="#EDE9E1" /><text x={L - 6} y={Y(v) + 4} textAnchor="end" fontSize="11" fill="#5B6170">{v}%</text></g>)}
-        {nguong >= lo && nguong <= hi && <line x1={L} x2={W - R} y1={Y(nguong)} y2={Y(nguong)} stroke="#D4A017" strokeDasharray="6 5" strokeWidth="1.5" />}
-        {coTb && <polyline fill="none" stroke="#9CA3AF" strokeWidth="2" strokeDasharray="5 4" points={ds.filter((x) => x.tb != null).map((x) => `${X(ds.indexOf(x))},${Y(Number(x.tb))}`).join(' ')} />}
-        <polygon fill="rgba(142,27,34,.07)" points={`${X(0)},${H - B} ${ds.map((x, i) => `${X(i)},${Y(x.tl)}`).join(' ')} ${X(ds.length - 1)},${H - B}`} />
-        <polyline fill="none" stroke="#8E1B22" strokeWidth="3" points={ds.map((x, i) => `${X(i)},${Y(x.tl)}`).join(' ')} />
-        {ds.map((x, i) => <g key={x.d}><circle cx={X(i)} cy={Y(x.tl)} r="4" fill="#fff" stroke="#8E1B22" strokeWidth="2"><title>{`${nd(x.d)}: ${pt(x.tl)}`}</title></circle>{i % buoc === 0 || i === ds.length - 1 ? <text x={X(i)} y={H - 10} textAnchor="middle" fontSize="11" fill="#5B6170">{nd(x.d).slice(0, 5)}</text> : null}</g>)}
-        <text x={X(ds.length - 1) - 6} y={Y(ds[ds.length - 1].tl) - 10} textAnchor="end" fontSize="12" fontWeight="700" fill="#8E1B22">{pt(ds[ds.length - 1].tl)}</text>
-      </svg>
-    </The>
   );
 }
 
