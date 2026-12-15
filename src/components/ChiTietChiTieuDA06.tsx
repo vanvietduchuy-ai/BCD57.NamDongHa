@@ -1,12 +1,13 @@
 // Thẻ một chỉ tiêu Đề án 06 — bố cục theo bản demo đã duyệt + biểu đồ kiểu trang theo dõi của tỉnh.
 // Một nguồn: file kết quả hằng ngày. Số toàn phường trên hệ thống là số chính; vận động tổ báo cáo chỉ để xếp hạng tổ.
 // Tối đa 3 biểu đồ, không trùng nội dung: vòng kết quả hiện tại · diễn biến theo ngày · xếp hạng tổ.
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CheckCircle2, Flag, Hourglass, Target, TrendingUp } from 'lucide-react';
 import { ngay as nd } from '../lib/dinhDang';
 import { DemSo, mauKetQua, NenDong, ranh3D, thanh3D, ptVN, soVN, tachGhiChu, tenNganTo, useBeRong, VongTyLe, type MauKQ } from './ChiTieuDA06';
 import { cx } from './ui';
 import type { DuLieuTH } from './TongHopDA06';
+const BanDo3D = lazy(() => import('./BanDo3D'));
 
 const HUY = ['#D4A017', '#9AA3AD', '#B5733A'];
 const canThem = (mau: number, da: number, muc: number) => Math.max(0, Math.ceil(mau * muc - da));
@@ -150,6 +151,14 @@ export default function ChiTietChiTieuDA06({ du }: { du: DuLieuTH }) {
         </section>
         <DienBien ds={chuoi} muc={muc * 100} toiThieu={toiThieu != null ? toiThieu * 100 : null} mk={mk} />
       </div>
+
+      {/* Bản đồ 3D của chỉ tiêu này */}
+      {coVd && <>
+        <h3 className="m-0 text-[0.8125rem] font-extrabold uppercase tracking-wide text-do">Bản đồ 3D 16 tổ dân phố</h3>
+        <Suspense fallback={<div className="flex h-[440px] items-center justify-center rounded-xl border border-vien bg-white text-sm text-mo sm:h-[520px]">Đang tải bản đồ…</div>}>
+          <BanDo3D du={du} gon />
+        </Suspense>
+      </>}
 
       {/* Biểu đồ 3: xếp hạng tổ theo báo cáo vận động + bảng chi tiết */}
       {coVd && <>

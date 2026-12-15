@@ -23,7 +23,8 @@ const bacMau = (muc: number) => [
 const mauTheo = (tl: number | null, muc: number) => (tl == null ? '#9CA3AF' : (bacMau(muc).find((b) => tl >= b.tu && tl < b.den) ?? bacMau(muc)[4]).mau);
 const pt1 = (n: number) => n.toFixed(1).replace('.', ',') + '%';
 
-export default function BanDo3D({ du }: { du: DuLieuTH }) {
+// gon: dùng trong thẻ một chỉ tiêu — bỏ nút chọn chỉ tiêu và bảng xếp hạng (thẻ đã có bảng tổ)
+export default function BanDo3D({ du, gon = false }: { du: DuLieuTH; gon?: boolean }) {
   const { dsCt, dsTo, tinh, vanDong, ghiChu, giao = [] } = du;
   const coSo = dsCt.filter((c) => vanDong.some((v) => v.chi_tieu === c.ma) || tinh.some((t) => t.chi_tieu === c.ma));
   const [maCt, setMaCt] = useState(coSo[0]?.ma ?? dsCt[0]?.ma ?? '');
@@ -122,18 +123,18 @@ export default function BanDo3D({ du }: { du: DuLieuTH }) {
   const x = chon ? kq.theoTo.get(chon) : null;
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
+    <div className={cx('grid gap-4', gon ? 'lg:grid-cols-[minmax(0,1fr)_280px]' : 'lg:grid-cols-[minmax(0,1fr)_320px]')}>
       <section className="relative overflow-hidden rounded-xl border border-vien bg-[#0E1311]">
-        <div ref={khung} className="h-[440px] w-full sm:h-[600px]" />
+        <div ref={khung} className={cx('w-full', gon ? 'h-[440px] sm:h-[520px]' : 'h-[440px] sm:h-[600px]')} />
         <div className="absolute left-3 top-3 max-w-[calc(100%-70px)] rounded-lg border border-vien bg-white/95 px-3 py-2.5 text-xs shadow-sm">
           <div className="text-[0.875rem] font-semibold text-den">Bản đồ kết quả 16 tổ dân phố</div>
           <div className="text-mo">Chiều cao khối = tỷ lệ hoàn thành · màu theo mức hoàn thành{kq.dN ? ` · ngày ${nd(kq.dN)}` : ''}</div>
-          <div className="mt-2 flex flex-wrap gap-1.5">
+          {!gon && <div className="mt-2 flex flex-wrap gap-1.5">
             {dsCt.map((c) => (
               <button key={c.ma} onClick={() => { setMaCt(c.ma); setChon(null); }}
                 className={cx('rounded-md border px-2 py-1 text-xs', c.ma === maCt ? 'border-do font-semibold text-do' : 'border-vien text-mo hover:text-den')}>{tenNganCt(c.ma, c.ten)}</button>
             ))}
-          </div>
+          </div>}
         </div>
         <div className="absolute bottom-3 left-3 rounded-lg border border-vien bg-white/95 px-3 py-2 text-xs shadow-sm">
           <div className="mb-1 font-semibold text-den">Tỷ lệ hoàn thành{ct ? ` (mức giao ${Math.round(muc)}%)` : ''}</div>
@@ -141,7 +142,7 @@ export default function BanDo3D({ du }: { du: DuLieuTH }) {
             <div key={b.nhan} className="flex items-center gap-1.5 py-px"><i className="inline-block h-2.5 w-3.5 rounded-sm" style={{ background: b.mau }} />{b.nhan}</div>
           ))}
         </div>
-        <button onClick={() => setBa(!ba)} className="absolute bottom-3 right-3 rounded-md border border-vien bg-white px-2.5 py-1.5 text-xs font-semibold text-den shadow-sm">{ba ? 'Xem 2D' : 'Xem 3D'}</button>
+        <button onClick={() => setBa(!ba)} className="absolute bottom-11 right-3 rounded-md border border-vien bg-white px-2.5 py-1.5 text-xs font-semibold text-den shadow-sm">{ba ? 'Xem 2D' : 'Xem 3D'}</button>
         {!kq.dN && <div className="absolute inset-x-0 top-1/2 mx-auto w-fit rounded-md bg-white/95 px-3 py-2 text-sm text-mo">Chỉ tiêu này chưa có số liệu theo tổ.</div>}
       </section>
 
@@ -156,9 +157,9 @@ export default function BanDo3D({ du }: { du: DuLieuTH }) {
               <div key={a} className="flex justify-between border-t border-vien py-1.5 text-[0.8125rem]"><span className="text-mo">{a}</span><b className={cx('so', a === 'Báo cáo' && x.thieu ? 'text-nguy' : 'text-den')}>{b}</b></div>
             ))}
             {(x.ngayThieu || x.khac) && <div className="border-t border-vien pt-1.5 text-xs text-mo">{x.ngayThieu && <div className="text-nguy">Chưa báo cáo ngày {x.ngayThieu}</div>}{x.khac}</div>}
-          </> : <div className="py-2 text-[0.8125rem] text-mo">Bấm vào một tổ trên bản đồ hoặc trong danh sách để xem chi tiết.</div>}
+          </> : <div className="py-2 text-[0.8125rem] text-mo">Bấm vào một tổ trên bản đồ{gon ? '' : ' hoặc trong danh sách'} để xem chi tiết.</div>}
         </section>
-        <section className="rounded-xl border border-vien bg-white px-4 py-3">
+        {!gon && <section className="rounded-xl border border-vien bg-white px-4 py-3">
           <div className="text-[0.9375rem] font-semibold">Xếp hạng tỷ lệ hoàn thành</div>
           <div className="mb-1 text-xs text-mo">{ct ? tenNganCt(ct.ma, ct.ten) : ''} · vạch dọc là mức giao</div>
           {xep.map((t, i) => (
@@ -168,7 +169,7 @@ export default function BanDo3D({ du }: { du: DuLieuTH }) {
               <b className="so text-right text-xs">{t.tl != null ? ptVN(t.tl) : '—'}</b>
             </button>
           ))}
-        </section>
+        </section>}
         <div className="px-1 text-[11px] leading-relaxed text-mo">Ranh giới tổ số hoá từ bản đồ 16 tổ dân phố của phường, căn theo địa giới phường; dùng để theo dõi, không thay bản đồ địa chính.{!kq.coGiao && ' Số phải thực hiện (≈) tạm phân bổ theo số hộ.'}</div>
       </div>
     </div>
