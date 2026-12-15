@@ -57,19 +57,40 @@ export function mauKetQua(tl: number, muc: number, toiThieu?: number | null): Ma
   return MAU_KQ.chua;
 }
 
-// Vòng tỷ lệ có hiệu ứng vẽ dần, tô chuyển màu và đổ bóng
+// Kiểu tô 3D dùng chung cho thanh tiến độ: ánh sáng phía trên, bóng phía dưới, đế nổi
+export const BONG_3D = 'linear-gradient(180deg, rgba(255,255,255,.6) 0%, rgba(255,255,255,.18) 42%, rgba(0,0,0,0) 52%, rgba(0,0,0,.22) 100%)';
+export const thanh3D = (nhat: string, chinh: string, dam: string): React.CSSProperties => ({
+  background: `${BONG_3D}, linear-gradient(90deg, ${nhat}, ${chinh})`,
+  boxShadow: `inset 0 -1px 0 ${dam}, 0 2px 0 ${dam}aa, 0 4px 8px ${chinh}66`,
+});
+export const ranh3D: React.CSSProperties = { background: 'linear-gradient(180deg, #E4DCD9, #F4EFED)', boxShadow: 'inset 0 2px 3px rgba(0,0,0,.18), 0 1px 0 #fff' };
+
+// Vòng tỷ lệ 3D: đế đậm nổi khối, cung chuyển màu, vệt sáng, mặt trong lồi; có hiệu ứng vẽ dần
 let soVong = 0;
-export function VongTyLe({ tl, mau = '#8E1B22', mau2, nen = '#F1E7E4', co = 132, day = 14, bong = true, children }: { tl: number; mau?: string; mau2?: string; nen?: string; co?: number; day?: number; bong?: boolean; children?: React.ReactNode }) {
+export function VongTyLe({ tl, mau = '#8E1B22', mau2, mau3, nen = '#F1E7E4', co = 132, day = 14, bong = true, mat = true, children }: { tl: number; mau?: string; mau2?: string; mau3?: string; nen?: string; co?: number; day?: number; bong?: boolean; mat?: boolean; children?: React.ReactNode }) {
   const [id] = useState(() => `vong${++soVong}`);
-  const r = (co - day) / 2, cv = 2 * Math.PI * r;
+  const c = co / 2, r = (co - day) / 2 - 2, cv = 2 * Math.PI * r;
   const phan = Math.max(0, Math.min(1, tl / 100));
+  const dam = mau3 ?? mau;
+  const net = { strokeDasharray: `${cv * phan} ${cv}`, style: { ['--chu-vi' as string]: `${cv * phan}` } as React.CSSProperties };
   return (
-    <div className="relative shrink-0" style={{ width: co, height: co, filter: bong ? `drop-shadow(0 6px 14px ${mau}40)` : undefined }}>
-      <svg width={co} height={co} viewBox={`0 0 ${co} ${co}`} className="-rotate-90">
-        <defs><linearGradient id={id} x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor={mau2 ?? mau} /><stop offset="100%" stopColor={mau} /></linearGradient></defs>
-        <circle cx={co / 2} cy={co / 2} r={r} fill="none" stroke={nen} strokeWidth={day} />
-        <circle cx={co / 2} cy={co / 2} r={r} fill="none" stroke={`url(#${id})`} strokeWidth={day} strokeLinecap="round"
-          strokeDasharray={`${cv * phan} ${cv}`} className="ve-vong" style={{ ['--chu-vi' as string]: `${cv * phan}` }} />
+    <div className="relative shrink-0" style={{ width: co, height: co, filter: bong ? `drop-shadow(0 8px 14px ${mau}45)` : undefined }}>
+      <svg width={co} height={co} viewBox={`0 0 ${co} ${co}`}>
+        <defs>
+          <linearGradient id={`${id}g`} x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stopColor={mau2 ?? mau} /><stop offset="100%" stopColor={mau} /></linearGradient>
+          <radialGradient id={`${id}m`} cx="50%" cy="38%" r="65%"><stop offset="0%" stopColor="#FFFFFF" /><stop offset="100%" stopColor="#F3ECE9" /></radialGradient>
+          <filter id={`${id}d`} x="-20%" y="-20%" width="140%" height="140%"><feDropShadow dx="0" dy="3" stdDeviation="0" floodColor={dam} floodOpacity=".95" /></filter>
+        </defs>
+        {/* rãnh lõm */}
+        <circle cx={c} cy={c} r={r} fill="none" stroke={nen} strokeWidth={day} />
+        <circle cx={c} cy={c + 1.5} r={r - day / 2 + 1} fill="none" stroke="rgba(0,0,0,.10)" strokeWidth="2" />
+        {/* mặt trong lồi */}
+        {mat && children != null && <circle cx={c} cy={c} r={r - day / 2 - 3} fill={`url(#${id}m)`} style={{ filter: 'drop-shadow(0 3px 4px rgba(0,0,0,.12))' }} />}
+        {/* cung kết quả: đế đậm + mặt chuyển màu + vệt sáng */}
+        <g filter={`url(#${id}d)`}>
+          <circle cx={c} cy={c} r={r} fill="none" stroke={`url(#${id}g)`} strokeWidth={day} strokeLinecap="round" transform={`rotate(-90 ${c} ${c})`} className="ve-vong" {...net} />
+        </g>
+        <circle cx={c} cy={c} r={r + day * 0.18} fill="none" stroke="rgba(255,255,255,.55)" strokeWidth={Math.max(1.5, day * 0.22)} strokeLinecap="round" transform={`rotate(-90 ${c} ${c})`} className="ve-vong" {...net} />
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center text-center">{children}</div>
     </div>
@@ -114,7 +135,7 @@ export function TomTatDA06() {
           const tang = truoc ? nay.l - truoc.l : null;
           return (
             <Link key={ct.ma} to={`/chi-tieu-de-an-06?ct=${ct.ma}`} className="the-noi flex min-w-0 items-center gap-3 rounded-2xl border border-vien bg-gradient-to-br from-white to-nen-2 p-3.5 hover:border-do/40">
-              <VongTyLe tl={nay.tl} mau={mk.chinh} mau2={mk.nhat} nen={mk.nen} co={84} day={10}>
+              <VongTyLe tl={nay.tl} mau={mk.chinh} mau2={mk.nhat} mau3={mk.dam} nen={mk.nen} co={84} day={10}>
                 <span className="so text-[1rem] font-extrabold leading-none">{ptVN(nay.tl)}</span>
               </VongTyLe>
               <div className="flex min-w-0 flex-1 flex-col gap-1">
