@@ -218,3 +218,10 @@ grant execute on function public.ct_tdp_dan_tong_hop() to authenticated;
 
 notify pgrst, 'reload schema';
 select 'ok' as ket_qua;
+
+-- (15/12) ASXH giữ số tổ đã báo + người tổ tích (không tính theo cột trạng thái trong file); BHYT tính theo danh sách.
+-- Đã chạy kèm: thêm cột ct_tdp_chi_tieu.tinh_theo_ds (ASXH = false), số gốc ASXH = số tổ báo gần nhất trước 15/12,
+-- bỏ dấu "hệ thống" ASXH, bỏ số phải thực hiện BHYT/ASXH của Tân Phước (1.310 lấy từ dòng mẫu), và sửa ct_tdp_dan_nap
+-- để không đặt lại số gốc / không đánh dấu theo file cho chỉ tiêu có tinh_theo_ds = false.
+alter table public.ct_tdp_chi_tieu add column if not exists tinh_theo_ds boolean not null default true;
+update public.ct_tdp_chi_tieu set tinh_theo_ds = false where ma = 'ASXH';
