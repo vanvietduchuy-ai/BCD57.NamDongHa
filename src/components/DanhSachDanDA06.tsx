@@ -134,7 +134,8 @@ export function NapDanhSach({ dsCt, dsTo, dong, xong }: { dsCt: CtNgan[]; dsTo: 
 
 // ===== Tổng hợp danh sách cho Phòng VH-XH =====
 type TH = { so_nguoi: Record<string, number>; goc: { to: string; ct: string; so: number }[]; dau: { to: string; ct: string; he_thong: number; to_tich: number; hom_nay: number; lech: number }[] };
-export function BangDanhSach({ dsTo, dsCt }: { dsTo: (ToNgan & { thu_tu?: number })[]; dsCt: CtNgan[] }) {
+export function BangDanhSach({ dsTo, dsCt, coQuyen, xong }: { dsTo: (ToNgan & { thu_tu?: number })[]; dsCt: CtNgan[]; coQuyen?: boolean; xong?: () => Promise<void> }) {
+  const [nap, setNap] = useState(false);
   const dl = useDuLieu(async () => {
     const { data, error } = await supabase.rpc('ct_tdp_dan_tong_hop');
     if (error) throw error;
@@ -143,7 +144,9 @@ export function BangDanhSach({ dsTo, dsCt }: { dsTo: (ToNgan & { thu_tu?: number
   if (dl.loi) return <HopLoi loi={dl.loi} taiLai={dl.taiLai} />;
   if (!dl.data) return <DangTai />;
   const d = dl.data;
-  if (!Object.keys(d.so_nguoi).length) return null;
+  const nutNap = coQuyen ? <><Nut kieu="chinh" onClick={() => setNap(true)}>Nạp / đối chiếu danh sách người dân</Nut>
+    {nap && <NapDanhSach dsCt={dsCt} dsTo={dsTo} dong={() => setNap(false)} xong={async () => { await dl.taiLai(); await xong?.(); }} />}</> : null;
+  if (!Object.keys(d.so_nguoi).length) return coQuyen ? <section className="flex flex-wrap items-center gap-3 rounded-xl border border-vien bg-white px-4 py-3 text-[0.8125rem]"><span className="flex-1 text-mo">Chưa có danh sách người dân. Nạp file danh sách để tổ dân phố tích chọn từng người theo chỉ tiêu.</span>{nutNap}</section> : null;
   const cts = dsCt.filter((c) => c.hoat_dong !== false);
   const o = (to: string, ct: string) => {
     const x = d.dau.find((k) => k.to === to && k.ct === ct);
@@ -154,8 +157,8 @@ export function BangDanhSach({ dsTo, dsCt }: { dsTo: (ToNgan & { thu_tu?: number
   const N = Object.values(d.so_nguoi).reduce((a, b) => a + b, 0);
   return (
     <section className="overflow-hidden rounded-xl border border-vien bg-white">
-      <div className="px-4 py-3"><div className="text-[0.9375rem] font-semibold">Danh sách người dân · tổ tích chọn theo từng người</div>
-        <div className="text-xs text-mo">"Đã có" = đã thực hiện theo file hệ thống (hoặc số cộng dồn trước khi dùng danh sách) · "Tổ tích" = người tổ xác nhận trên liên kết · "Chưa khớp" = tổ tích nhưng file mới vẫn ghi chưa</div></div>
+      <div className="flex flex-wrap items-start gap-3 px-4 py-3"><div className="min-w-0 flex-1"><div className="text-[0.9375rem] font-semibold">Danh sách người dân · tổ tích chọn theo từng người</div>
+        <div className="text-xs text-mo">"Đã có" = đã thực hiện theo file hệ thống (hoặc số cộng dồn trước khi dùng danh sách) · "Tổ tích" = người tổ xác nhận trên liên kết · "Chưa khớp" = tổ tích nhưng file mới vẫn ghi chưa</div></div>{nutNap}</div>
       <div className="overflow-x-auto">
         <table className="w-full min-w-[900px] text-[0.8125rem]">
           <thead className="bg-nen-2 text-[0.6875rem] text-mo">

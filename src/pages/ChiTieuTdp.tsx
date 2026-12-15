@@ -152,7 +152,7 @@ export default function ChiTieuTdp() {
         </div>
         <NhapTrucTiep dsCt={dsCt} dsTo={dsTo} du={th.data} nhapDuoc={nhapDuoc} xong={th.taiLai} />
       </>)}
-      {tab === 'theo_doi' && <><TheoDoiTo dsTo={dsTo} du={th.data ?? null} /><BangDanhSach dsTo={dsTo} dsCt={dsCt} /><TheoDoiNhap dsCt={dsCt} dv={dv} quanTri={laQuanTri(hoSo)} /></>}
+      {tab === 'theo_doi' && <><TheoDoiTo dsTo={dsTo} du={th.data ?? null} /><BangDanhSach dsTo={dsTo} dsCt={dsCt.filter((c) => c.hoat_dong)} coQuyen={coQuyenNhapFile} xong={th.taiLai} /><TheoDoiNhap dsCt={dsCt} dv={dv} quanTri={laQuanTri(hoSo)} /></>}
       {tab === 'thiet_lap' && laQuanTri(hoSo) && <ThietLap dsCt={nen.data?.ct ?? []} dsTo={dsTo} dv={dv} taiLai={nen.taiLai} giao={th.data?.giao ?? []} tongHeThong={(ma) => { const r = (th.data?.tinh ?? []).filter((x) => x.chi_tieu === ma && x.mau_so).sort((a, b) => b.ngay.localeCompare(a.ngay))[0]; return r?.mau_so ?? null; }} nhapDuoc={nhapDuoc} taiLaiGiao={th.taiLai} />}
       {!dsCt.length && <The className="p-5 text-sm text-mo">Chưa có chỉ tiêu nào. Cơ quan Thường trực thêm chỉ tiêu ở thẻ Thiết lập.</The>}
     </div>
