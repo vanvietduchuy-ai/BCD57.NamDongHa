@@ -10,6 +10,9 @@ import { cx, The } from './ui';
 export const soVN = (n: number) => n.toLocaleString('de-DE');
 export const ptVN = (n: number, le = 1) => n.toFixed(le).replace('.', ',') + '%';
 export const tenNganTo = (t: string) => t.replace(/^Tổ dân phố /, 'TDP ');
+// Tên ngắn thống nhất của chỉ tiêu (dùng cho nút chọn, chú giải, tiêu đề cột); tên đầy đủ dùng ở tiêu đề thẻ
+const TEN_NGAN: Record<string, string> = { ASXH: 'Tài khoản ASXH', BHYT: 'Thẻ BHYT vào VNeID', QTS: 'QUANGTRI-S', SSK: 'Sổ sức khoẻ điện tử' };
+export const tenNganCt = (ma: string, ten: string) => TEN_NGAN[ma] ?? ten.replace(/^Tích hợp /, '').replace(/^Cài đặt, đăng ký /, '').replace(/^./, (x) => x.toUpperCase());
 
 // Màu theo mức: đạt chỉ tiêu – trên trung bình – dưới trung bình
 export function mucMau(tl: number, nguong: number, tb: number) {
@@ -47,17 +50,25 @@ async function taiTomTat() {
   if (ct.error || to.error) return null; // chưa khởi tạo – ẩn khối
   const dsCt = (ct.data ?? []) as CtNho[];
   if (!dsCt.length) return null;
-  // Lấy 2 ngày gần nhất của từng chỉ tiêu
+  // Vòng tỷ lệ: ưu tiên số toàn phường trên hệ thống (2 ngày gần nhất); bảng màu theo tổ: tỷ lệ danh sách rà soát mới nhất
   const ketQua = await Promise.all(dsCt.map(async (c) => {
-    const ngayR = await supabase.from('ct_tdp_so_lieu').select('ngay').eq('chi_tieu', c.ma).order('ngay', { ascending: false }).limit(200);
+    const [ht, ngayR] = await Promise.all([
+      supabase.from('ct_tdp_tinh').select('ngay, mau_so, da_lam').eq('chi_tieu', c.ma).not('mau_so', 'is', null).order('ngay', { ascending: false }).limit(2),
+      supabase.from('ct_tdp_so_lieu').select('ngay').eq('chi_tieu', c.ma).order('ngay', { ascending: false }).limit(200),
+    ]);
+    const htR = ((ht.data ?? []) as { ngay: string; mau_so: number; da_lam: number }[]).filter((x) => x.mau_so);
     const cacNgay = [...new Set(((ngayR.data ?? []) as { ngay: string }[]).map((x) => x.ngay))].slice(0, 2);
-    if (!cacNgay.length) return null;
-    const r = await supabase.from('ct_tdp_so_lieu').select('chi_tieu, ngay, to_dan_pho, mau_so, da_lam').eq('chi_tieu', c.ma).in('ngay', cacNgay);
-    const so = (r.data ?? []) as SoNho[];
+    let so: SoNho[] = [];
+    if (cacNgay.length) so = ((await supabase.from('ct_tdp_so_lieu').select('chi_tieu, ngay, to_dan_pho, mau_so, da_lam').eq('chi_tieu', c.ma).in('ngay', cacNgay)).data ?? []) as SoNho[];
     const tong = (d: string) => { const x = so.filter((y) => y.ngay === d); const m = x.reduce((s, y) => s + y.mau_so, 0), l = x.reduce((s, y) => s + y.da_lam, 0); return { m, l, tl: m ? (l / m) * 100 : 0 }; };
-    const nay = tong(cacNgay[0]), truoc = cacNgay[1] ? tong(cacNgay[1]) : null;
     const theoTo = new Map(so.filter((y) => y.ngay === cacNgay[0]).map((y) => [y.to_dan_pho, y.mau_so ? (y.da_lam / y.mau_so) * 100 : 0]));
-    return { ct: c, ngay: cacNgay[0], nay, truoc, theoTo };
+    const raSoat = cacNgay.length ? tong(cacNgay[0]) : null;
+    if (htR.length) {
+      const v = (x: { mau_so: number; da_lam: number }) => ({ m: x.mau_so, l: x.da_lam, tl: (x.da_lam / x.mau_so) * 100 });
+      return { ct: c, ngay: htR[0].ngay, nay: v(htR[0]), truoc: htR[1] ? v(htR[1]) : null, theoTo, raSoat };
+    }
+    if (!cacNgay.length) return null;
+    return { ct: c, ngay: cacNgay[0], nay: tong(cacNgay[0]), truoc: cacNgay[1] ? tong(cacNgay[1]) : null, theoTo, raSoat };
   }));
   return { dsTo: (to.data ?? []) as ToNho[], cacCt: ketQua.filter((x): x is NonNullable<typeof x> => !!x) };
 }
@@ -66,6 +77,7 @@ export function TomTatDA06() {
   const { data } = useDuLieu(taiTomTat, []);
   if (!data || !data.cacCt.length) return null;
   const { dsTo, cacCt } = data;
+  const cotBang = cacCt.filter((x) => x.theoTo.size);
   return (
     <The className="flex min-w-0 flex-col gap-4 overflow-hidden p-4 sm:p-6">
       <div className="flex flex-wrap items-center gap-2">
@@ -97,17 +109,17 @@ export function TomTatDA06() {
         })}
       </div>
 
-      {/* Bản đồ nhiệt: 16 tổ dân phố × chỉ tiêu */}
-      <div className="min-w-0 overflow-x-auto">
-        <div className="grid gap-1" style={{ gridTemplateColumns: `minmax(112px,150px) repeat(${cacCt.length}, minmax(72px,1fr))` }}>
+      {/* Bảng màu: 16 tổ dân phố × chỉ tiêu (tỷ lệ theo danh sách rà soát) */}
+      {cotBang.length > 0 && <div className="min-w-0"><div className="mb-1.5 text-[11px] font-bold uppercase tracking-wide text-mo">Tỷ lệ theo danh sách rà soát của tổ</div><div className="overflow-x-auto">
+        <div className="grid gap-1" style={{ gridTemplateColumns: `minmax(112px,150px) repeat(${cotBang.length}, minmax(72px,1fr))` }}>
           <div />
-          {cacCt.map(({ ct }) => <div key={ct.ma} className="truncate px-1 text-center text-[11px] font-bold uppercase tracking-wide text-mo" title={ct.ten}>{ct.ma}</div>)}
+          {cotBang.map(({ ct }) => <div key={ct.ma} className="truncate px-1 text-center text-[11px] font-bold text-mo" title={ct.ten}>{tenNganCt(ct.ma, ct.ten)}</div>)}
           {dsTo.map((t) => (
             <div key={t.ma} className="contents">
               <div className="truncate py-0.5 pr-2 text-[0.8125rem] font-semibold text-mo-2">{tenNganTo(t.ten)}</div>
-              {cacCt.map(({ ct, theoTo, nay }) => {
+              {cotBang.map(({ ct, theoTo, raSoat }) => {
                 const v = theoTo.get(t.ma);
-                const m = v == null ? null : mucMau(v, ct.nguong * 100, nay.tl);
+                const m = v == null ? null : mucMau(v, ct.nguong * 100, raSoat?.tl ?? 0);
                 return (
                   <div key={ct.ma} className={cx('so flex items-center justify-center rounded-md py-1 text-[0.75rem] font-bold', m ? cx(m.nhat, m.chu) : 'bg-nen-3 text-mo')} title={`${t.ten} · ${ct.ten}`}>
                     {v == null ? '—' : ptVN(v)}
@@ -118,11 +130,12 @@ export function TomTatDA06() {
           ))}
         </div>
       </div>
-      </div>
-      <div className="flex flex-wrap gap-3 text-[11px] text-mo">
+      <div className="mt-2 flex flex-wrap gap-3 text-[11px] text-mo">
         <span><i className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-[#DCFCE7] align-middle ring-1 ring-[#86EFAC]" />Đạt chỉ tiêu</span>
         <span><i className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-[#FEF3C7] align-middle ring-1 ring-[#FCD34D]" />Từ trung bình phường trở lên</span>
         <span><i className="mr-1 inline-block h-2.5 w-2.5 rounded-sm bg-nguy-nhat align-middle ring-1 ring-[#FCA5A5]" />Thấp hơn trung bình phường</span>
+      </div>
+      </div>}
       </div>
     </The>
   );

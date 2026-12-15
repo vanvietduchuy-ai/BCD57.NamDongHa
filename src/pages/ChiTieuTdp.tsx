@@ -148,10 +148,9 @@ export default function ChiTieuTdp() {
       {ct && tab === 'tong_quan' && th.data && (th.data.tinh.some((x) => x.chi_tieu === ct.ma) || th.data.vanDong.some((x) => x.chi_tieu === ct.ma)) && (
         <>
           <TongHopDA06 tieuDe={ct.ten} du={{ dsCt: [ct], dsTo, soLieu: th.data.soLieu.filter((x) => x.chi_tieu === ct.ma), tinh: th.data.tinh.filter((x) => x.chi_tieu === ct.ma), vanDong: th.data.vanDong.filter((x) => x.chi_tieu === ct.ma), ghiChu: th.data.ghiChu }} />
-          <h2 className="m-0 mt-2 border-t border-vien pt-4 text-[0.8125rem] font-extrabold uppercase tracking-wide text-do">Tỷ lệ theo danh sách rà soát của các tổ dân phố</h2>
         </>
       )}
-      {ct && sl.data && tab === 'tong_quan' && <TongQuanCt ct={ct} dsTo={dsTo} so={sl.data.so} tinh={sl.data.tinh} cacNgay={cacNgay} ngayChon={ngayChon} duocNhap={duocNhap} moNhap={() => setTab('nhap')} />}
+      {ct && sl.data && tab === 'tong_quan' && <TongQuanCt ct={ct} dsTo={dsTo} so={sl.data.so} tinh={sl.data.tinh} cacNgay={cacNgay} ngayChon={ngayChon} duocNhap={duocNhap} moNhap={() => setTab('nhap')} gon={!!th.data && (th.data.tinh.some((x) => x.chi_tieu === ct.ma) || th.data.vanDong.some((x) => x.chi_tieu === ct.ma))} />}
       {ct && sl.data && tab === 'lich_su' && <LichSuCt ct={ct} so={sl.data.so} tinh={sl.data.tinh} cacNgay={cacNgay} duocNhap={duocNhap} xem={(d) => { setNgayChon(d); setTab('tong_quan'); }} sua={(d) => { setNgayChon(d); setTab('nhap'); }} taiLai={sl.taiLai} />}
       {ct && sl.data && tab === 'nhap' && duocNhap && <NhapCt key={ct.ma} ct={ct} dsTo={dsTo} so={sl.data.so} tinh={sl.data.tinh} ngayDau={ngayChon} xong={async (d) => { await sl.taiLai(); setNgayChon(d); setTab('tong_quan'); }} />}
       {tab === 'thiet_lap' && laQuanTri(hoSo) && <ThietLap dsCt={nen.data?.ct ?? []} dsTo={dsTo} dv={dv} taiLai={nen.taiLai} />}
@@ -180,7 +179,7 @@ const tong = (ds: Dong[]) => {
 };
 
 // ===== Tổng quan =====
-function TongQuanCt({ ct, dsTo, so: dsSo, tinh, cacNgay, ngayChon, duocNhap, moNhap }: { ct: ChiTieu; dsTo: To[]; so: SoLieu[]; tinh: Tinh[]; cacNgay: string[]; ngayChon: string; duocNhap: boolean; moNhap: () => void }) {
+function TongQuanCt({ ct, dsTo, so: dsSo, tinh, cacNgay, ngayChon, duocNhap, moNhap, gon = false }: { ct: ChiTieu; dsTo: To[]; so: SoLieu[]; tinh: Tinh[]; cacNgay: string[]; ngayChon: string; duocNhap: boolean; moNhap: () => void; gon?: boolean }) {
   const [sx, setSx] = useState<{ cot: keyof Dong | 'chua'; tang: boolean }>({ cot: 'tl', tang: true });
   const [tim, setTim] = useState('');
   if (!ngayChon) return (
@@ -250,8 +249,17 @@ function TongQuanCt({ ct, dsTo, so: dsSo, tinh, cacNgay, ngayChon, duocNhap, moN
 
   return (
     <>
+      {gon && (
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-vien bg-white p-4">
+          <div className="min-w-0 flex-1">
+            <h2 className="m-0 text-[0.8125rem] font-extrabold uppercase tracking-wide text-do">Tỷ lệ theo danh sách rà soát của các tổ dân phố · {nd(ngayChon)}</h2>
+            <div className="mt-1 text-[0.8125rem] text-mo">Tính trên danh sách rà soát của tổ (khác số toàn phường trên hệ thống ở trên) · <b className="so text-den">{so(T.lam)}/{so(T.mau)}</b> · <b className="so text-do">{pt(T.tl)}</b></div>
+          </div>
+          <Nut icon={<Download className="h-4 w-4" />} onClick={xuatExcel}>Xuất Excel</Nut>
+        </div>
+      )}
       {/* Hero: vòng tỷ lệ lớn + tóm tắt */}
-      <div className="noi-len-hero relative overflow-hidden rounded-3xl bg-gradient-to-br from-ink-3 via-ink to-ink-2 p-4 text-white sm:p-6">
+      {!gon && <div className="noi-len-hero relative overflow-hidden rounded-3xl bg-gradient-to-br from-ink-3 via-ink to-ink-2 p-4 text-white sm:p-6">
         <div className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-vang/20 blur-3xl" />
         <div className="relative flex flex-col items-center gap-5 sm:flex-row sm:items-center sm:gap-7">
           <VongTyLe tl={T.tl} mau="#F5C542" nen="rgba(255,255,255,.14)" co={168} day={16}>
@@ -276,14 +284,14 @@ function TongQuanCt({ ct, dsTo, so: dsSo, tinh, cacNgay, ngayChon, duocNhap, moN
         </div>
         {tinhNay && (
           <div className="relative mt-4 grid grid-cols-2 gap-2 border-t border-white/15 pt-4 lg:grid-cols-4">
-            <div className="col-span-2 lg:col-span-1"><div className="text-[11px] font-bold tracking-wider text-[#F0C9C4]">ĐỐI CHIẾU TOÀN TỈNH</div><div className="text-xs text-[#F0C9C4]">Theo trang theo dõi của Công an tỉnh</div></div>
-            <div><div className="text-[11px] text-[#F0C9C4]">Phường (tỉnh tính)</div><div className="so text-xl font-extrabold text-vang">{tinhTl != null ? pt(tinhTl) : '—'}</div></div>
+            <div className="col-span-2 lg:col-span-1"><div className="text-[11px] font-bold tracking-wider text-[#F0C9C4]">SỐ LIỆU HỆ THỐNG</div><div className="text-xs text-[#F0C9C4]">Toàn phường trên hệ thống / trang của tỉnh</div></div>
+            <div><div className="text-[11px] text-[#F0C9C4]">Toàn phường (hệ thống)</div><div className="so text-xl font-extrabold text-vang">{tinhTl != null ? pt(tinhTl) : '—'}</div></div>
             <div><div className="text-[11px] text-[#F0C9C4]">Trung bình tỉnh</div><div className="so text-xl font-extrabold">{tinhNay.tb_tinh != null ? pt(Number(tinhNay.tb_tinh)) : '—'}</div>
               {tinhNay.tb_tinh != null && tinhTl != null && <div className="text-[11px] text-[#F0C9C4]">{tinhTl - Number(tinhNay.tb_tinh) >= 0 ? 'Cao hơn' : 'Thấp hơn'} {Math.abs(tinhTl - Number(tinhNay.tb_tinh)).toFixed(2).replace('.', ',')} điểm</div>}</div>
             <div className="col-span-2 lg:col-span-1">{tinhNay.danh_gia && <span className={cx('inline-block rounded-lg bg-white px-2.5 py-1 text-[0.8125rem] font-bold', /chưa/i.test(tinhNay.danh_gia) ? 'text-nguy' : 'text-[#15803D]')}>{tinhNay.danh_gia}</span>}</div>
           </div>
         )}
-      </div>
+      </div>}
 
       <div className="xep-hang grid grid-cols-2 gap-3 lg:grid-cols-4">
         {the.map((t) => (

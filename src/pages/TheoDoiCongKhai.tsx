@@ -5,7 +5,7 @@ import { CheckCircle2, Clock3, Hourglass, Target, TrendingUp, Trophy } from 'luc
 import { loiDe, supabase } from '../lib/supabase';
 import { useDuLieu } from '../lib/useDuLieu';
 import { ngay as nd, ngayGio } from '../lib/dinhDang';
-import { mucMau, ptVN, soVN, tenNganTo, VongTyLe } from '../components/ChiTieuDA06';
+import { mucMau, ptVN, soVN, tenNganCt, tenNganTo, VongTyLe } from '../components/ChiTieuDA06';
 import { cx, DangTai } from '../components/ui';
 import TongHopDA06, { type THGhi, type THVd } from '../components/TongHopDA06';
 
@@ -54,6 +54,7 @@ export default function TheoDoiCongKhai() {
   if (!data) return null;
 
   const ct = data.chi_tieu.find((c) => c.ma === maCt) ?? null;
+  const coHeThong = !!ct && (data.tinh.some((x) => x.chi_tieu === ct.ma) || (data.van_dong ?? []).some((x) => x.chi_tieu === ct.ma));
   const vt = cacNgay.indexOf(ngayChon);
   const ngayTruoc = vt > 0 ? cacNgay[vt - 1] : null;
   const lay = (d: string | null) => new Map(data.so_lieu.filter((s) => s.chi_tieu === maCt && s.ngay === d).map((s) => [s.to_dan_pho, s]));
@@ -100,11 +101,11 @@ export default function TheoDoiCongKhai() {
             {coThe.map((c) => (
               <button key={c.ma} onClick={() => setMaCt(c.ma)}
                 className={cx('shrink-0 rounded-xl border px-3.5 py-2 text-sm font-semibold transition', c.ma === maCt ? 'border-do bg-do text-white shadow-sm shadow-do/20' : 'border-vien-2 bg-white text-mo-2 hover:bg-nen-2')}>
-                {c.ten.replace(/^Tích hợp /, '').replace(/^./, (x) => x.toUpperCase())}
+                {tenNganCt(c.ma, c.ten)}
               </button>
             ))}
           </div>
-          {maCt !== TONG_HOP && cacNgay.length > 0 && (
+          {maCt !== TONG_HOP && !coHeThong && cacNgay.length > 0 && (
             <select value={ngayChon} onChange={(e) => setNgayChon(e.target.value)} className="min-h-10 rounded-xl border border-vien-2 bg-white px-3 text-sm font-semibold">
               {[...cacNgay].reverse().map((d) => <option key={d} value={d}>Ngày {nd(d)}</option>)}
             </select>
@@ -114,13 +115,21 @@ export default function TheoDoiCongKhai() {
         {maCt === TONG_HOP ? (
           <TongHopDA06 du={{ dsCt: data.chi_tieu, dsTo: data.to_dan_pho, soLieu: data.so_lieu, tinh: data.tinh, vanDong: data.van_dong ?? [], ghiChu: data.ghi_chu ?? [] }} />
         ) : !ct ? null : <>
-          {(data.tinh.some((x) => x.chi_tieu === ct.ma) || (data.van_dong ?? []).some((x) => x.chi_tieu === ct.ma)) && (
+          {coHeThong && (
             <TongHopDA06 tieuDe={ct.ten} du={{ dsCt: [ct], dsTo: data.to_dan_pho, soLieu: data.so_lieu.filter((x) => x.chi_tieu === ct.ma), tinh: data.tinh.filter((x) => x.chi_tieu === ct.ma), vanDong: (data.van_dong ?? []).filter((x) => x.chi_tieu === ct.ma), ghiChu: data.ghi_chu ?? [] }} />
           )}
-          {ngayChon && data.tinh.some((x) => x.chi_tieu === ct.ma) && <h2 className="m-0 mt-2 border-t border-vien pt-4 text-[0.8125rem] font-extrabold uppercase tracking-wide text-do">Tỷ lệ theo danh sách rà soát của các tổ dân phố</h2>}
           {ngayChon && <>
-          {/* Hero */}
-          <section className="noi-len-hero relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#6E1212] via-[#8B1A1A] to-[#B23A22] p-5 text-white sm:p-7">
+          {coHeThong ? (
+            <section className="mt-2 flex flex-wrap items-center gap-3 rounded-2xl border border-vien bg-white p-4">
+              <div className="min-w-0 flex-1">
+                <h2 className="m-0 text-[0.8125rem] font-extrabold uppercase tracking-wide text-do">Tỷ lệ theo danh sách rà soát của các tổ dân phố</h2>
+                <div className="mt-1 text-[0.8125rem] text-mo">Tính trên danh sách rà soát của tổ (khác số toàn phường trên hệ thống ở trên) · <b className="so text-den">{soVN(L)}/{soVN(M)}</b> · <b className="so text-do">{ptVN(TL)}</b></div>
+              </div>
+              <select value={ngayChon} onChange={(e) => setNgayChon(e.target.value)} className="min-h-10 rounded-xl border border-vien-2 bg-white px-3 text-sm font-semibold">
+                {[...cacNgay].reverse().map((d) => <option key={d} value={d}>Ngày {nd(d)}</option>)}
+              </select>
+            </section>
+          ) : <section className="noi-len-hero relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#6E1212] via-[#8B1A1A] to-[#B23A22] p-5 text-white sm:p-7">
             <div className="pointer-events-none absolute -right-16 -top-24 h-80 w-80 rounded-full bg-[radial-gradient(circle,rgba(232,178,58,.38),transparent_65%)]" />
             <div className="relative flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
               <div className="min-w-0">
@@ -136,10 +145,10 @@ export default function TheoDoiCongKhai() {
               <div className="shrink-0 text-left md:text-right">
                 <div className="so text-[3.25rem] font-extrabold leading-none text-[#FFD56A] sm:text-[4rem]">{ptVN(TL)}</div>
                 <div className="mt-1 text-sm text-[#F6DCD8]">Toàn phường hoàn thành</div>
-                {tinhTl != null && <div className="mt-2 text-xs text-[#F6DCD8]">Tỉnh tính: <b className="text-white">{ptVN(tinhTl, 2)}</b>{tinh?.tb_tinh != null && <> · TB tỉnh <b className="text-white">{ptVN(Number(tinh.tb_tinh), 2)}</b></>}</div>}
+                {tinhTl != null && <div className="mt-2 text-xs text-[#F6DCD8]">Hệ thống: <b className="text-white">{ptVN(tinhTl, 2)}</b>{tinh?.tb_tinh != null && <> · TB tỉnh <b className="text-white">{ptVN(Number(tinh.tb_tinh), 2)}</b></>}</div>}
               </div>
             </div>
-          </section>
+          </section>}
 
           {/* Thẻ số */}
           <div className="xep-hang grid grid-cols-2 gap-3 md:grid-cols-5">
@@ -175,7 +184,7 @@ export default function TheoDoiCongKhai() {
                   <span className="mt-1 text-xs text-mo">Hoàn thành</span>
                 </VongTyLe>
               </div>
-              {[['Đã thực hiện', soVN(L), ptVN(TL), '#8B1A1A'], ['Chưa thực hiện', soVN(Math.max(0, M - L)), ptVN(Math.max(0, 100 - TL)), '#F0C98A'], ['Số tổ dân phố', String(ds.length), '', ''], ['Tổng số hộ', soVN(ds.reduce((s, x) => s + x.so_ho, 0)), '', '']].map(([a, b, c, m]) => (
+              {[['Đã thực hiện', soVN(L), ptVN(TL), '#8B1A1A'], ['Chưa thực hiện', soVN(Math.max(0, M - L)), ptVN(Math.max(0, 100 - TL)), '#F0C98A'], ['Số tổ có số liệu', `${co.length}/${ds.length}`, '', '']].map(([a, b, c, m]) => (
                 <div key={a} className="flex items-center justify-between border-t border-vien py-2.5 text-sm">
                   <span className="flex items-center gap-2">{m && <i className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: m }} />}{a}</span>
                   <span><b className="so">{b}</b>{c && <span className="so ml-2 text-mo">{c}</span>}</span>

@@ -1,7 +1,7 @@
 // Trang "Tổng hợp các chỉ tiêu Đề án 06": dùng chung cho trang trong hệ thống và trang theo dõi nhanh.
 import { useEffect, useMemo, useState } from 'react';
 import { ngay as nd } from '../lib/dinhDang';
-import { ptVN, soVN, tenNganTo, VongTyLe } from './ChiTieuDA06';
+import { ptVN, soVN, tenNganCt, tenNganTo, VongTyLe } from './ChiTieuDA06';
 import { cx } from './ui';
 
 export type THCt = { ma: string; ten: string; nguong: number; nguong_toi_thieu?: number | null };
@@ -13,7 +13,6 @@ export type THGhi = { ngay: string; to_dan_pho: string; ghi_chu: string };
 export type DuLieuTH = { dsCt: THCt[]; dsTo: THTo[]; soLieu: THSo[]; tinh: THTinh[]; vanDong: THVd[]; ghiChu: THGhi[] };
 
 const MAU_CT = ['#8E1B22', '#1E6FC4', '#D97706', '#15803D', '#7C3AED', '#0E7490'];
-const tenGon = (t: string) => t.replace(/^Tích hợp /, '').replace(/^Cài đặt, đăng ký /, '').replace(/^./, (x) => x.toUpperCase());
 const viecCan = (mau: number, da: number, muc: number) => Math.max(0, Math.ceil(mau * muc - da));
 
 export default function TongHopDA06({ du, tieuDe = 'Tổng hợp kết quả các chỉ tiêu Đề án 06' }: { du: DuLieuTH; tieuDe?: string }) {
@@ -80,7 +79,7 @@ export default function TongHopDA06({ du, tieuDe = 'Tổng hợp kết quả cá
                   <span className="so text-[1.125rem] font-extrabold leading-none">{ptVN(t.tl!)}</span>
                 </VongTyLe>
                 <div className="min-w-0 flex-1">
-                  <div className="text-[0.875rem] font-bold leading-snug">{tenGon(t.c.ten)}</div>
+                  <div className="text-[0.875rem] font-bold leading-snug">{dsCt.length > 1 ? t.c.ten : 'Toàn phường · số liệu hệ thống'}</div>
                   <div className="so mt-0.5 text-xs text-[#F6DCD8]">{soVN(t.nay!.da)} / {soVN(t.nay!.mau)}</div>
                   <div className="mt-1 text-xs">Chỉ tiêu <b className="text-[#FFD56A]">{ptVN(muc, 0)}</b>{t.c.nguong_toi_thieu ? <> · tối thiểu <b className="text-[#FFD56A]">{ptVN(t.c.nguong_toi_thieu * 100, 0)}</b></> : null}</div>
                   {t.dN && t.dN !== ngay && <div className="mt-0.5 text-[11px] text-[#F0C9C4]">Số liệu ngày {nd(t.dN)}</div>}
@@ -104,7 +103,7 @@ export default function TongHopDA06({ du, tieuDe = 'Tổng hợp kết quả cá
               <div key={t.c.ma} className="the-noi flex flex-col gap-2.5 rounded-2xl border border-vien bg-white p-4">
                 <div className="flex items-start gap-2">
                   <span className="mt-1 h-3 w-3 shrink-0 rounded-full" style={{ background: t.mauSac }} />
-                  <div className="min-w-0 flex-1 text-[0.9375rem] font-bold leading-snug">{tenGon(t.c.ten)}</div>
+                  <div className="min-w-0 flex-1 text-[0.9375rem] font-bold leading-snug">{t.c.ten}</div>
                   <span className={cx('rounded-lg px-2 py-0.5 text-[11px] font-bold', dat ? 'bg-[#DCFCE7] text-[#15803D]' : 'bg-nguy-nhat text-nguy')}>{dat ? 'Đạt' : 'Chưa đạt'}</span>
                 </div>
                 <div className="flex items-end gap-2"><span className="so text-[1.75rem] font-extrabold leading-none" style={{ color: t.mauSac }}>{ptVN(tl, 2)}</span><span className="so pb-0.5 text-sm text-mo">{soVN(da)}/{soVN(mau)}</span></div>
@@ -130,7 +129,7 @@ export default function TongHopDA06({ du, tieuDe = 'Tổng hợp kết quả cá
       {ctVd.length > 0 && <>
         <div className="flex flex-wrap items-end gap-2">
           <h3 className="m-0 flex-1 text-[0.8125rem] font-extrabold uppercase tracking-wide text-do">Kết quả vận động cộng dồn theo tổ dân phố{dVd ? ` · ${nd(dVd)}` : ''}</h3>
-          <div className="flex flex-wrap gap-3 text-[11px] text-mo">{ctVd.map((t) => <span key={t.c.ma}><i className="mr-1 inline-block h-2.5 w-2.5 rounded-sm align-middle" style={{ background: t.mauSac }} />{tenGon(t.c.ten)}</span>)}</div>
+          <div className="flex flex-wrap gap-3 text-[11px] text-mo">{ctVd.map((t) => <span key={t.c.ma}><i className="mr-1 inline-block h-2.5 w-2.5 rounded-sm align-middle" style={{ background: t.mauSac }} />{tenNganCt(t.c.ma, t.c.ten)}</span>)}</div>
         </div>
         {thieuBc.length > 0 && <div className="rounded-xl border border-[#FCA5A5] bg-nguy-nhat px-4 py-2.5 text-[0.8125rem] text-nguy"><b>{thieuBc.length}/{dsTo.length}</b> tổ chưa báo cáo đủ: {thieuBc.map((x) => tenNganTo(x.to.ten)).join(', ')}.</div>}
         <section className="overflow-hidden rounded-2xl border border-vien bg-white">
@@ -138,7 +137,7 @@ export default function TongHopDA06({ du, tieuDe = 'Tổng hợp kết quả cá
             <table className="w-full min-w-[760px] text-[0.8125rem]">
               <thead className="bg-[#FAF5F4] text-left text-[0.75rem] text-mo"><tr>
                 <th className="px-3 py-2.5 text-center">#</th><th className="px-3 py-2.5">Tổ dân phố</th>
-                {ctVd.length > 1 && ctVd.map((t) => <th key={t.c.ma} className="px-3 py-2.5 text-right">{tenGon(t.c.ten)}</th>)}
+                {ctVd.length > 1 && ctVd.map((t) => <th key={t.c.ma} className="px-3 py-2.5 text-right">{tenNganCt(t.c.ma, t.c.ten)}</th>)}
                 <th className="w-[300px] px-3 py-2.5">{ctVd.length > 1 ? 'Tổng' : 'Kết quả vận động'}</th><th className="px-3 py-2.5">Ghi chú</th>
               </tr></thead>
               <tbody>
@@ -185,7 +184,7 @@ function XuHuongNhieu({ the, cacNgay, toanPhuong }: { the: { c: THCt; mauSac: st
   return (
     <section className="flex flex-col gap-2 rounded-2xl border border-vien bg-white p-4">
       <div className="flex flex-wrap items-center gap-3"><div className="flex-1 text-sm font-bold">Diễn biến tỷ lệ toàn phường</div>
-        {duong.map((x) => <span key={x.c.ma} className="text-xs text-mo"><i className="mr-1 inline-block h-2 w-4 rounded-sm align-middle" style={{ background: x.mauSac }} />{tenGon(x.c.ten)}</span>)}</div>
+        {duong.map((x) => <span key={x.c.ma} className="text-xs text-mo"><i className="mr-1 inline-block h-2 w-4 rounded-sm align-middle" style={{ background: x.mauSac }} />{tenNganCt(x.c.ma, x.c.ten)}</span>)}</div>
       <svg viewBox={`0 0 ${W} ${H}`} className="w-full">
         {[0, 25, 50, 75, 100].map((v) => <g key={v}><line x1={L0} x2={W - R} y1={Y(v)} y2={Y(v)} stroke="#EDE9E1" /><text x={L0 - 6} y={Y(v) + 4} textAnchor="end" fontSize="11" fill="#5B6170">{v}%</text></g>)}
         {duong.map((x) => <g key={x.c.ma}>
