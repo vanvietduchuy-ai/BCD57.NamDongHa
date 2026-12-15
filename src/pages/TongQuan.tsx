@@ -13,6 +13,7 @@ import { ghepCauHinh, KHOA_CAU_HINH, tinhTrangTatCa, type CapNhatTT, type CauHin
 import { HopNhac, type DonViNhac } from '../components/HopNhac';
 import { ChipHan, DangTai, DemSo, DongHo, HopLoi, Rong, The, cx } from '../components/ui';
 import { Chuong } from '../components/KhungTrang';
+import { TomTatDA06 } from '../components/ChiTieuDA06';
 
 type KyMo = { ky_id: string; chu_tri_don_vi_id: string | null; don_vi_giao: string | null; ten: string; loai: string; han_nop: string; han_gui_tinh: string | null; so_don_vi: number; da_nop: number; da_duyet: number; can_bo_sung: number; chua_nop: number };
 type Dong = { nop_id: string; ky_id: string; don_vi_id: string; don_vi: string; thu_tu: number; ky: string; loai: string; trang_thai: string; han: string; nop_luc: string | null; dung_han: boolean | null; tre_ngay: number; tu_ngay: string | null };
@@ -287,6 +288,9 @@ export default function TongQuan({ chuTri = null, nhung = false }: { chuTri?: st
             sau={tl != null && tlTruoc != null && tl !== tlTruoc ? `${tl > tlTruoc ? '↑' : '↓'} ${Math.abs(tl - tlTruoc)} điểm` : undefined}
             phu={tlTruoc != null ? `So với quý ${LA_MA[quy - 1]}/${data.nam}` : 'Các kỳ đã đến hạn trong quý'} />}
       </div>
+
+      {/* Chỉ tiêu Đề án 06 theo tổ dân phố */}
+      {!nhung && !chuTri && <TomTatDA06 />}
 
       {/* Văn bản đến – đi */}
       {data.vb && <TheVanBan d={data.vb} />}

@@ -21,6 +21,7 @@ const BaoCaoTuan = lazy(() => import('./pages/BaoCaoTuan'));
 const BaoCaoThang = lazy(() => import('./pages/BaoCaoThang'));
 const VanBanDenDi = lazy(() => import('./pages/VanBanDenDi'));
 const ChiTieuTdp = lazy(() => import('./pages/ChiTieuTdp'));
+const TheoDoiCongKhai = lazy(() => import('./pages/TheoDoiCongKhai'));
 const CaiDatTrang = lazy(() => import('./pages/QuanTri').then((m) => ({ default: m.CaiDatTrang })));
 
 function Chan({ cho, hoac = false, children }: { cho: VaiTro[]; hoac?: boolean; children: ReactNode }) {
@@ -67,7 +68,11 @@ export default function App() {
   return (
     <AuthProvider>
       <BrowserRouter>
-        <CacTrang />
+        <Routes>
+          {/* Liên kết theo dõi nhanh chỉ tiêu Đề án 06 – không cần đăng nhập */}
+          <Route path="/xem/:khoa" element={<Suspense fallback={<DangTai />}><TheoDoiCongKhai /></Suspense>} />
+          <Route path="*" element={<CacTrang />} />
+        </Routes>
       </BrowserRouter>
     </AuthProvider>
   );

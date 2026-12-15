@@ -7,6 +7,7 @@ import { conLai, hai, ngay, ngayGio, tenNgan } from '../lib/dinhDang';
 import { TT_NOP } from './KyBaoCaoChiTiet';
 import { DINH_KY, type DinhKy, type TrangThaiNv } from '../lib/nhiemVu';
 import { Chip, DangTai, HopLoi, Rong, The, TieuDeThe, cx } from '../components/ui';
+import { TomTatDA06 } from '../components/ChiTieuDA06';
 import { Chuong } from '../components/KhungTrang';
 import { TheBaoCaoTuan } from './BaoCaoTuan';
 import TongQuan from './TongQuan';
@@ -112,6 +113,8 @@ export default function TrangChuDonVi() {
           )}
         </div>
       </div>
+      {/* Chỉ tiêu Đề án 06 theo tổ dân phố */}
+      <TomTatDA06 />
       {/* Đơn vị làm đầu mối lĩnh vực: phần theo dõi các đơn vị gộp vào trang chủ */}
       {laDauMoi(hoSo) && hoSo?.don_vi_id && <TongQuan chuTri={hoSo.don_vi_id} nhung />}
     </>
