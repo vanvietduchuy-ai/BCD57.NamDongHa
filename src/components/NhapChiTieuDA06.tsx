@@ -283,3 +283,136 @@ export function TheoDoiNhap({ dsCt, dv, quanTri }: { dsCt: Ct[]; dv: { id: strin
     </div>
   );
 }
+
+// ===== Theo dõi tổ dân phố gửi số liệu qua liên kết riêng =====
+type ToGui = { to_dan_pho: string; ngay: string; nguoi: string | null; so_lieu: Record<string, number>; ghi_chu: string | null; luc: string };
+type LienKet = { han: string; to: { ma: string; ten: string; khoa: string | null }[] };
+export function TheoDoiTo({ dsTo, du }: { dsTo: To[]; du: DuLieu | null }) {
+  const homNay = homNayVN();
+  const [thang, setThang] = useState(homNay.slice(0, 7));
+  const soNgay = new Date(Number(thang.slice(0, 4)), Number(thang.slice(5, 7)), 0).getDate();
+  const tu = `${thang}-01`, den = `${thang}-${String(soNgay).padStart(2, '0')}`;
+  const gui = useDuLieu(async () => {
+    const { data, error } = await supabase.from('ct_tdp_to_gui').select('to_dan_pho,ngay,nguoi,so_lieu,ghi_chu,luc').gte('ngay', tu).lte('ngay', den).order('luc', { ascending: false });
+    if (error) throw error;
+    return data as ToGui[];
+  }, [tu, den]);
+  const lk = useDuLieu(async () => {
+    const { data, error } = await supabase.rpc('ct_tdp_to_lien_ket', { p_hanh_dong: 'xem', p_to: null, p_gia_tri: null });
+    if (error) throw error;
+    return data as LienKet;
+  }, []);
+  const [han, setHan] = useState('');
+  useEffect(() => { if (lk.data) setHan(lk.data.han); }, [lk.data]);
+  const [tb, setTb] = useState<string | null>(null);
+  const [dang, setDang] = useState(false);
+
+  if (gui.loi) return <HopLoi loi={gui.loi} taiLai={gui.taiLai} />;
+  if (!gui.data) return <DangTai />;
+  const hanTo = lk.data?.han ?? '15:00';
+  const coLk = !!lk.data;
+  const ds = gui.data;
+  const gioNay = gioVN(new Date().toISOString());
+  const url = (khoa: string | null) => (khoa ? `${window.location.origin}/to/${khoa}` : '');
+  const ngayCua = (i: number) => `${thang}-${String(i).padStart(2, '0')}`;
+  const tt = (ma: string, d: string) => {
+    const g = ds.filter((x) => x.to_dan_pho === ma && x.ngay === d);
+    if (g.length) { const som = g.map((x) => gioVN(x.luc)).sort()[0]; return som <= `${d} ${hanTo}` ? 'd' : 't'; }
+    const thu = new Date(d + 'T00:00:00').getDay();
+    if (d > homNay || (d === homNay && gioNay <= `${d} ${hanTo}`) || thu === 0 || thu === 6) return 'x';
+    // Chỉ tính từ ngày phường bắt đầu dùng liên kết (lần gửi đầu tiên của bất kỳ tổ nào)
+    const dau = ds.map((x) => x.ngay).sort()[0];
+    return !dau || d < dau ? 'x' : 'c';
+  };
+  const to = [...dsTo].sort((a, b) => a.thu_tu - b.thu_tu);
+  const bang = to.map((t) => {
+    const o = Array.from({ length: soNgay }, (_, i) => tt(t.ma, ngayCua(i + 1)));
+    return { t, o, cuoi: ds.find((x) => x.to_dan_pho === t.ma) ?? null, homNay: ds.some((x) => x.to_dan_pho === t.ma && x.ngay === homNay), dung: o.filter((x) => x === 'd').length, tong: o.filter((x) => x !== 'x').length };
+  });
+  const daGui = bang.filter((b) => b.homNay).length;
+  const tongD = bang.reduce((a, b) => a + b.dung, 0), tongL = bang.reduce((a, b) => a + b.tong, 0);
+  // Tổng tăng trong ngày của các tổ đã gửi hôm nay (so với số trước đó)
+  const tangHomNay = (() => {
+    if (!du) return null;
+    let s = 0;
+    du.vanDong.filter((v) => v.ngay === homNay).forEach((v) => {
+      const tr = du.vanDong.filter((x) => x.chi_tieu === v.chi_tieu && x.to_dan_pho === v.to_dan_pho && x.ngay < homNay).sort((a, b) => b.ngay.localeCompare(a.ngay))[0];
+      s += v.so_luong - (tr?.so_luong ?? 0);
+    });
+    return s;
+  })();
+  const MAU: Record<string, string> = { d: 'bg-[#16A34A] text-white', t: 'bg-[#F59E0B] text-white', c: 'bg-[#FECACA] text-[#991B1B]', x: 'bg-[#F3EFEC] text-transparent' };
+  const chep = async (s: string, bao: string) => { try { await navigator.clipboard.writeText(s); setTb(bao); } catch { window.prompt('Sao chép nội dung:', s); } };
+  const chuaGui = bang.filter((b) => !b.homNay);
+  const tinNhac = `Đề nghị các tổ dân phố sau gửi số liệu Đề án 06 ngày ${nd(homNay)} trước ${hanTo.replace(':', 'h')}:\n` +
+    chuaGui.map((b) => `- ${b.t.ten}: ${url(lk.data?.to.find((x) => x.ma === b.t.ma)?.khoa ?? null) || '(liên kết)'}`).join('\n');
+  const doi = async (ma: string) => {
+    if (!window.confirm('Đổi liên kết của tổ này? Liên kết cũ sẽ không dùng được nữa.')) return;
+    setDang(true); setTb(null);
+    try { const { error } = await supabase.rpc('ct_tdp_to_lien_ket', { p_hanh_dong: 'doi', p_to: ma, p_gia_tri: null }); if (error) throw error; await lk.taiLai(); setTb('Đã tạo liên kết mới — gửi lại cho tổ.'); }
+    catch (e) { setTb(loiDe(e)); } finally { setDang(false); }
+  };
+  const luuHan = async () => {
+    setDang(true); setTb(null);
+    try { const { error } = await supabase.rpc('ct_tdp_to_lien_ket', { p_hanh_dong: 'han', p_to: null, p_gia_tri: han }); if (error) throw error; await lk.taiLai(); setTb(`Đã đặt hạn tổ gửi ${han} hằng ngày.`); }
+    catch (e) { setTb(loiDe(e)); } finally { setDang(false); }
+  };
+
+  return (
+    <div className="flex flex-col gap-3">
+      <section className="overflow-hidden rounded-xl border border-vien bg-white">
+        <div className="bg-gradient-to-r from-[#6E1212] to-[#B23A22] px-4 py-3 text-white">
+          <div className="text-[0.9375rem] font-bold">Tổ dân phố gửi số liệu qua liên kết riêng</div>
+          <div className="text-xs text-[#F6DCD8]">Mỗi tổ một liên kết, mở trên điện thoại, không cần tài khoản · số tổ gửi tự vào bảng tổng hợp</div>
+        </div>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3 text-[0.8125rem]">
+          <label className="flex items-center gap-2 text-mo">Tháng<input type="month" value={thang} max={homNay.slice(0, 7)} onChange={(e) => e.target.value && setThang(e.target.value)} className="h-9 rounded-md border border-vien-2 bg-white px-2 font-semibold text-den" /></label>
+          {coLk ? <label className="flex items-center gap-2 text-mo">Hạn tổ gửi hằng ngày<input type="time" value={han} onChange={(e) => setHan(e.target.value)} className="h-9 rounded-md border border-vien-2 bg-white px-2 font-semibold text-den" />{han !== hanTo && <Nut onClick={luuHan} dangChay={dang}>Lưu hạn</Nut>}</label>
+            : <span className="text-mo">Hạn tổ gửi: <b className="text-den">{hanTo}</b></span>}
+          {coLk && chuaGui.length > 0 && <Nut kieu="chinh" className="sm:ml-auto" onClick={() => chep(tinNhac, `Đã sao chép tin nhắc ${chuaGui.length} tổ chưa gửi — dán vào nhóm Zalo.`)}>Sao chép tin nhắc tổ chưa gửi</Nut>}
+          {tb && <div className="w-full text-xs font-semibold text-do">{tb}</div>}
+        </div>
+      </section>
+
+      <section className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-vien bg-vien lg:grid-cols-4">
+        <div className="bg-[#F0FDF4] px-4 py-3"><div className="text-xs text-mo">Tổ đã gửi hôm nay {nd(homNay).slice(0, 5)}</div><b className="so text-[1.5rem] text-[#15803D]">{daGui}/{bang.length}</b></div>
+        <div className="bg-[#FEF2F2] px-4 py-3"><div className="text-xs text-mo">Chưa gửi (hạn {hanTo})</div><b className="so text-[1.5rem] text-nguy">{bang.length - daGui}</b></div>
+        <div className="bg-[#FFFBEB] px-4 py-3"><div className="text-xs text-mo">Gửi đúng hạn trong tháng</div><b className="so text-[1.5rem] text-[#B45309]">{tongL ? Math.round((tongD / tongL) * 100) + '%' : '—'}</b> <span className="text-xs text-mo">{tongD}/{tongL} lượt</span></div>
+        <div className="bg-[#EFF6FF] px-4 py-3"><div className="text-xs text-mo">Tăng trong ngày (các chỉ tiêu)</div><b className="so text-[1.5rem] text-[#1D4ED8]">{tangHomNay != null ? '+' + soVN(Math.max(0, tangHomNay)) : '—'}</b> <span className="text-xs text-mo">người</span></div>
+      </section>
+
+      <section className="overflow-hidden rounded-xl border border-vien bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+          <div className="text-[0.9375rem] font-semibold">16 tổ dân phố · tình trạng gửi theo ngày</div>
+          <div className="flex flex-wrap gap-3 text-[11px] text-mo">{[['d', 'Đúng hạn'], ['t', 'Trễ hạn'], ['c', 'Không gửi'], ['x', 'Chưa tới/ nghỉ']].map(([k, t]) => <span key={k} className="flex items-center gap-1"><i className={cx('inline-block h-2.5 w-2.5 rounded-sm', MAU[k].split(' ')[0])} />{t}</span>)}</div>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[1000px] text-[0.8125rem]">
+            <thead className="bg-nen-2 text-[0.6875rem] text-mo"><tr><th className="px-3 py-2 text-left">Tổ dân phố</th><th className="px-2 py-2 text-left">Lần gửi gần nhất</th>{coLk && <th className="px-2 py-2 text-left">Liên kết</th>}
+              {Array.from({ length: soNgay }, (_, i) => <th key={i} className={cx('px-0 py-2 text-center font-semibold', ngayCua(i + 1) === homNay && 'text-do')}>{i + 1}</th>)}
+</tr></thead>
+            <tbody>{bang.map((b) => {
+              const khoa = lk.data?.to.find((x) => x.ma === b.t.ma)?.khoa ?? null;
+              return (
+                <tr key={b.t.ma} className="border-t border-vien">
+                  <td className="whitespace-nowrap px-3 py-1.5"><div className="font-semibold">{tenNganTo(b.t.ten)}</div><div className="text-[11px] text-mo">{b.homNay ? <span className="text-[#15803D]">Đã gửi hôm nay</span> : <span className="text-nguy">Chưa gửi hôm nay</span>}</div></td>
+                  <td className="whitespace-nowrap px-2 py-1.5 text-[11px]">{b.cuoi ? <><b>{gioVN(b.cuoi.luc).slice(8, 10)}/{gioVN(b.cuoi.luc).slice(5, 7)} {gioVN(b.cuoi.luc).slice(11)}</b><div className="max-w-[140px] truncate text-mo">{b.cuoi.nguoi ?? '—'}</div></> : <span className="text-mo">—</span>}</td>
+                  {coLk && <td className="whitespace-nowrap px-2 py-1.5">{khoa ? <div className="flex gap-1.5">
+                    <button className="rounded-md border border-vien-2 px-2 py-1 text-xs font-semibold hover:border-do" onClick={() => chep(url(khoa), `Đã sao chép liên kết ${b.t.ten}.`)}>Sao chép</button>
+                    <a className="rounded-md border border-vien-2 px-2 py-1 text-xs font-semibold hover:border-do" href={url(khoa)} target="_blank" rel="noreferrer">Mở</a>
+                    <button className="rounded-md border border-vien-2 px-2 py-1 text-xs text-mo hover:border-do" disabled={dang} onClick={() => doi(b.t.ma)}>Đổi</button></div> : '—'}</td>}
+                  {b.o.map((t, i) => <td key={i} className="px-px py-1.5"><div title={`${nd(ngayCua(i + 1))}: ${{ d: 'đúng hạn', t: 'trễ hạn', c: 'không gửi', x: 'chưa tới/ nghỉ' }[t]}`} className={cx('mx-auto flex h-5 w-5 items-center justify-center rounded text-[10px] font-bold', MAU[t], ngayCua(i + 1) === homNay && 'ring-2 ring-do ring-offset-1')}>{t === 'd' ? '✓' : t === 't' ? '!' : t === 'c' ? '✕' : ''}</div></td>)}
+                </tr>
+              );
+            })}</tbody>
+          </table>
+        </div>
+      </section>
+
+      {ds.some((x) => x.ghi_chu) && <section className="rounded-xl border border-vien bg-white px-4 py-3">
+        <div className="mb-1 text-[0.9375rem] font-semibold">Ghi chú, khó khăn tổ gửi lên</div>
+        {ds.filter((x) => x.ghi_chu).slice(0, 15).map((x, i) => <div key={i} className="border-t border-[#F0EBE7] py-1.5 text-[0.8125rem]"><b>{tenNganTo(dsTo.find((t) => t.ma === x.to_dan_pho)?.ten ?? x.to_dan_pho)}</b> <span className="text-mo">· ngày {nd(x.ngay).slice(0, 5)}</span><div>{x.ghi_chu}</div></div>)}
+      </section>}
+    </div>
+  );
+}

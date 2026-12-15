@@ -12,15 +12,17 @@ import type { DuLieuTH } from './TongHopDA06';
 type Vung = { type: 'Feature'; properties: { ma: string; ten: string; tam: [number, number] }; geometry: { type: 'Polygon'; coordinates: number[][][] } };
 const VUNG = (ranhGioi as unknown as { features: Vung[] }).features;
 
-// Màu theo mức hoàn thành (thang cố định, không theo thứ hạng)
-const bacMau = (muc: number) => [
-  { tu: 0, den: 10, mau: '#9F1239', nhan: 'Dưới 10%' },
-  { tu: 10, den: 25, mau: '#DC2626', nhan: '10–25%' },
-  { tu: 25, den: 50, mau: '#F97316', nhan: '25–50%' },
-  { tu: 50, den: muc, mau: '#EAB308', nhan: `50–${Math.round(muc)}%` },
-  { tu: muc, den: Infinity, mau: '#16A34A', nhan: `Đạt (≥ ${Math.round(muc)}%)` },
-];
-const mauTheo = (tl: number | null, muc: number) => (tl == null ? '#9CA3AF' : (bacMau(muc).find((b) => tl >= b.tu && tl < b.den) ?? bacMau(muc)[4]).mau);
+// Màu liên tục theo tỷ lệ hoàn thành: càng thấp càng đỏ đậm, nhạt dần rồi xanh dần khi tiến tới 100%
+const DIEM_MAU: [number, [number, number, number]][] = [[0, [127, 29, 29]], [15, [200, 40, 40]], [35, [236, 112, 99]], [55, [246, 196, 170]], [70, [190, 226, 170]], [85, [92, 186, 110]], [100, [21, 128, 61]]];
+const mauTheo = (tl: number | null, _muc?: number) => {
+  if (tl == null) return '#9CA3AF';
+  const v = Math.max(0, Math.min(100, tl));
+  const i = Math.max(0, DIEM_MAU.findIndex(([p]) => p >= v) - 1);
+  const [p0, c0] = DIEM_MAU[i], [p1, c1] = DIEM_MAU[Math.min(i + 1, DIEM_MAU.length - 1)];
+  const k = p1 === p0 ? 0 : (v - p0) / (p1 - p0);
+  return `rgb(${c0.map((c, j) => Math.round(c + (c1[j] - c) * k)).join(',')})`;
+};
+const DAI_MAU = `linear-gradient(90deg, ${DIEM_MAU.map(([p, c]) => `rgb(${c.join(',')}) ${p}%`).join(', ')})`;
 const pt1 = (n: number) => n.toFixed(1).replace('.', ',') + '%';
 
 // gon: dùng trong thẻ một chỉ tiêu — bỏ nút chọn chỉ tiêu và bảng xếp hạng (thẻ đã có bảng tổ)
@@ -138,9 +140,9 @@ export default function BanDo3D({ du, gon = false }: { du: DuLieuTH; gon?: boole
         </div>
         <div className="absolute bottom-3 left-3 rounded-lg border border-vien bg-white/95 px-3 py-2 text-xs shadow-sm">
           <div className="mb-1 font-semibold text-den">Tỷ lệ hoàn thành{ct ? ` (mức giao ${Math.round(muc)}%)` : ''}</div>
-          {bacMau(muc).filter((b) => b.tu < b.den && b.tu < 100).map((b) => (
-            <div key={b.nhan} className="flex items-center gap-1.5 py-px"><i className="inline-block h-2.5 w-3.5 rounded-sm" style={{ background: b.mau }} />{b.nhan}</div>
-          ))}
+          <div className="relative mt-1 h-2.5 w-44 rounded-sm" style={{ background: DAI_MAU }}><span className="absolute -top-1 h-4.5 w-0.5 bg-den" style={{ left: `${Math.min(100, muc)}%`, height: 18 }} title="Mức giao" /></div>
+          <div className="mt-0.5 flex w-44 justify-between text-[10px] text-mo"><span>0%</span><span>50%</span><span>100%</span></div>
+          <div className="text-[10px] text-mo">Vạch đen: mức giao {Math.round(muc)}%</div>
         </div>
         <button onClick={() => setBa(!ba)} className="absolute bottom-11 right-3 rounded-md border border-vien bg-white px-2.5 py-1.5 text-xs font-semibold text-den shadow-sm">{ba ? 'Xem 2D' : 'Xem 3D'}</button>
         {!kq.dN && <div className="absolute inset-x-0 top-1/2 mx-auto w-fit rounded-md bg-white/95 px-3 py-2 text-sm text-mo">Chỉ tiêu này chưa có số liệu theo tổ.</div>}
