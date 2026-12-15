@@ -61,21 +61,15 @@ export default function TheoDoiCongKhai() {
       </header>
 
       <main className="mx-auto flex max-w-[1200px] flex-col gap-4 px-4 pt-4 sm:px-6 sm:pt-5">
-        {/* Chọn chỉ tiêu + ngày */}
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="-mx-1 flex min-w-0 flex-1 gap-2 overflow-x-auto px-1 pb-1">
-            <button onClick={() => setMaCt(TONG_HOP)}
-              className={cx('shrink-0 rounded-xl border px-3.5 py-2 text-sm font-semibold transition', maCt === TONG_HOP ? 'border-do bg-do text-white shadow-sm shadow-do/20' : 'border-vien-2 bg-white text-mo-2 hover:bg-nen-2')}>
-              Tổng hợp
+        {/* Chọn chỉ tiêu: thanh thẻ gạch chân */}
+        <nav className="-mx-4 flex gap-1 overflow-x-auto border-b border-vien px-4 sm:mx-0 sm:px-0">
+          {[{ ma: TONG_HOP, ten: 'Tổng hợp' }, ...coThe.map((c) => ({ ma: c.ma, ten: tenNganCt(c.ma, c.ten) }))].map((t) => (
+            <button key={t.ma} onClick={() => setMaCt(t.ma)}
+              className={cx('-mb-px shrink-0 whitespace-nowrap border-b-2 px-3 py-2.5 text-sm transition', t.ma === maCt ? 'border-do font-semibold text-den' : 'border-transparent text-mo hover:text-den')}>
+              {t.ten}
             </button>
-            {coThe.map((c) => (
-              <button key={c.ma} onClick={() => setMaCt(c.ma)}
-                className={cx('shrink-0 rounded-xl border px-3.5 py-2 text-sm font-semibold transition', c.ma === maCt ? 'border-do bg-do text-white shadow-sm shadow-do/20' : 'border-vien-2 bg-white text-mo-2 hover:bg-nen-2')}>
-                {tenNganCt(c.ma, c.ten)}
-              </button>
-            ))}
-          </div>
-        </div>
+          ))}
+        </nav>
 
         {maCt === TONG_HOP ? (
           <TongHopDA06 du={{ dsCt: data.chi_tieu, dsTo: data.to_dan_pho, tinh: data.tinh, vanDong: data.van_dong ?? [], ghiChu: data.ghi_chu ?? [] }} />
