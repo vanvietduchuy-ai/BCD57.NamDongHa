@@ -1,0 +1,593 @@
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowDown, ArrowUp, ArrowUpDown, Download, History, LayoutGrid, Pencil, Plus, Save, Settings2, Trash2 } from 'lucide-react';
+import { laQuanTri, useAuth } from '../lib/auth';
+import { loiDe, supabase } from '../lib/supabase';
+import { kq, useDuLieu } from '../lib/useDuLieu';
+import { homNayVN, ngay as dinhNgay } from '../lib/dinhDang';
+import { Chip, cx, DangTai, HopLoi, HopThoai, lopO, Nut, O, The, TieuDeTrang } from '../components/ui';
+
+// ===== Kiểu dữ liệu =====
+type To = { ma: string; ten: string; so_ho: number; can_bo: string | null; thu_tu: number };
+type ChiTieu = { ma: string; ten: string; chu_tri_id: string | null; nguong: number; mau_so_ho: boolean; thu_tu: number; hoat_dong: boolean };
+type DonVi = { id: string; ten: string };
+type SoLieu = { chi_tieu: string; ngay: string; to_dan_pho: string; mau_so: number; da_lam: number; ghi_chu: string | null; cap_nhat: string };
+type Tinh = { chi_tieu: string; ngay: string; mau_so: number | null; da_lam: number | null; tb_tinh: number | null; danh_gia: string | null };
+
+const so = (n: number) => n.toLocaleString('de-DE');
+const pt = (n: number, le = 2) => n.toFixed(le).replace('.', ',') + '%';
+const tenNgan = (t: string) => t.replace(/^Tổ dân phố /, 'TDP ');
+const nd = (d: string) => dinhNgay(d);
+
+// ===== Tải dữ liệu chung =====
+async function taiNen() {
+  const [ct, to, dv] = await Promise.all([
+    supabase.from('ct_tdp_chi_tieu').select('*').order('thu_tu'),
+    supabase.from('ct_tdp_to_dan_pho').select('ma, ten, so_ho, can_bo, thu_tu').eq('hoat_dong', true).order('thu_tu'),
+    supabase.from('don_vi').select('id, ten').eq('hoat_dong', true).order('thu_tu'),
+  ]);
+  if (ct.error && /does not exist|schema cache/i.test(ct.error.message)) throw new Error('Chưa khởi tạo cơ sở dữ liệu cho mục này. Quản trị hệ thống chạy tệp supabase/chi-tieu-tdp.sql trong Supabase > SQL Editor.');
+  return { ct: kq(ct) as ChiTieu[], to: kq(to) as To[], dv: kq(dv) as DonVi[] };
+}
+
+type Dong = To & { mau: number; lam: number; tl: number; tang: number; tangTl: number; coSo: boolean; coTruoc: boolean; capNhat: string | null; ghiChu: string | null };
+
+export default function ChiTieuTdp() {
+  const { hoSo } = useAuth();
+  const nen = useDuLieu(taiNen, []);
+  const [maCt, setMaCt] = useState<string>('');
+  const [tab, setTab] = useState<'tong_quan' | 'lich_su' | 'nhap' | 'thiet_lap'>('tong_quan');
+  const [ngayChon, setNgayChon] = useState<string>('');
+
+  const dsCt = (nen.data?.ct ?? []).filter((c) => c.hoat_dong || laQuanTri(hoSo));
+  useEffect(() => { if (!maCt && dsCt.length) setMaCt(dsCt[0].ma); }, [dsCt.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const ct = dsCt.find((c) => c.ma === maCt) ?? null;
+
+  const sl = useDuLieu(async () => {
+    if (!maCt) return { so: [] as SoLieu[], tinh: [] as Tinh[] };
+    const [a, b] = await Promise.all([
+      supabase.from('ct_tdp_so_lieu').select('*').eq('chi_tieu', maCt).order('ngay'),
+      supabase.from('ct_tdp_tinh').select('*').eq('chi_tieu', maCt).order('ngay'),
+    ]);
+    return { so: kq(a) as SoLieu[], tinh: kq(b) as Tinh[] };
+  }, [maCt]);
+
+  const cacNgay = useMemo(() => [...new Set([...(sl.data?.so ?? []).map((x) => x.ngay), ...(sl.data?.tinh ?? []).map((x) => x.ngay)])].sort(), [sl.data]);
+  useEffect(() => { setNgayChon(cacNgay[cacNgay.length - 1] ?? ''); }, [cacNgay]);
+
+  const duocNhap = !!ct && (laQuanTri(hoSo) || (hoSo?.vai_tro === 'don_vi' && !!hoSo.don_vi_id && hoSo.don_vi_id === ct.chu_tri_id));
+  const tenChuTri = ct?.chu_tri_id ? nen.data?.dv.find((d) => d.id === ct.chu_tri_id)?.ten ?? '—' : 'Chưa giao';
+
+  if (nen.dangTai && !nen.data) return <DangTai />;
+  if (nen.loi) return <HopLoi loi={nen.loi} taiLai={nen.taiLai} />;
+  const { to: dsTo = [], dv = [] } = nen.data ?? {};
+
+  const cacTab = [
+    { k: 'tong_quan' as const, ten: 'Tổng quan', icon: <LayoutGrid className="h-4 w-4" /> },
+    { k: 'lich_su' as const, ten: 'Lịch sử kỳ', icon: <History className="h-4 w-4" /> },
+    ...(duocNhap ? [{ k: 'nhap' as const, ten: 'Nhập số liệu', icon: <Pencil className="h-4 w-4" /> }] : []),
+    ...(laQuanTri(hoSo) ? [{ k: 'thiet_lap' as const, ten: 'Thiết lập', icon: <Settings2 className="h-4 w-4" /> }] : []),
+  ];
+
+  return (
+    <>
+      <TieuDeTrang tren="Đề án 06 · theo tổ dân phố" ten="Theo dõi tiến độ thực hiện chỉ tiêu" />
+      <div className="flex flex-wrap gap-2">
+        {cacTab.map((t) => (
+          <button key={t.k} onClick={() => setTab(t.k)}
+            className={cx('inline-flex min-h-10 items-center gap-2 rounded-xl border px-3.5 text-sm font-semibold transition', tab === t.k ? 'border-do bg-do text-white' : 'border-vien-2 bg-white text-mo-2 hover:bg-nen-2')}>
+            {t.icon}{t.ten}
+          </button>
+        ))}
+      </div>
+
+      {tab !== 'thiet_lap' && (
+        <The className="grid gap-3 p-4 sm:grid-cols-[2fr_1fr] lg:grid-cols-[2.2fr_1fr_1.4fr]">
+          <O nhan="Chỉ tiêu theo dõi">
+            <select className={lopO} value={maCt} onChange={(e) => setMaCt(e.target.value)}>
+              {dsCt.map((c) => <option key={c.ma} value={c.ma}>{c.ten}{!c.hoat_dong ? ' (tạm ẩn)' : ''}</option>)}
+            </select>
+          </O>
+          {tab === 'tong_quan' && (
+            <O nhan="Ngày trích xuất">
+              <select className={lopO} value={ngayChon} onChange={(e) => setNgayChon(e.target.value)} disabled={!cacNgay.length}>
+                {!cacNgay.length && <option value="">Chưa có số liệu</option>}
+                {[...cacNgay].reverse().map((d) => <option key={d} value={d}>{nd(d)}</option>)}
+              </select>
+            </O>
+          )}
+          <div className="flex flex-col justify-end gap-1 text-[0.8125rem]">
+            <span className="text-mo">Cơ quan chủ trì nhập số liệu</span>
+            <span className="font-bold text-do">{tenChuTri}</span>
+          </div>
+        </The>
+      )}
+
+      {sl.loi && <HopLoi loi={sl.loi} taiLai={sl.taiLai} />}
+      {tab !== 'thiet_lap' && sl.dangTai && !sl.data && <DangTai />}
+      {ct && sl.data && tab === 'tong_quan' && <TongQuanCt ct={ct} dsTo={dsTo} so={sl.data.so} tinh={sl.data.tinh} cacNgay={cacNgay} ngayChon={ngayChon} duocNhap={duocNhap} moNhap={() => setTab('nhap')} />}
+      {ct && sl.data && tab === 'lich_su' && <LichSuCt ct={ct} so={sl.data.so} tinh={sl.data.tinh} cacNgay={cacNgay} duocNhap={duocNhap} xem={(d) => { setNgayChon(d); setTab('tong_quan'); }} sua={(d) => { setNgayChon(d); setTab('nhap'); }} taiLai={sl.taiLai} />}
+      {ct && sl.data && tab === 'nhap' && duocNhap && <NhapCt key={ct.ma} ct={ct} dsTo={dsTo} so={sl.data.so} tinh={sl.data.tinh} ngayDau={ngayChon} xong={async (d) => { await sl.taiLai(); setNgayChon(d); setTab('tong_quan'); }} />}
+      {tab === 'thiet_lap' && laQuanTri(hoSo) && <ThietLap dsCt={nen.data?.ct ?? []} dsTo={dsTo} dv={dv} taiLai={nen.taiLai} />}
+      {!dsCt.length && <The className="p-5 text-sm text-mo">Chưa có chỉ tiêu nào. Cơ quan Thường trực thêm chỉ tiêu ở thẻ Thiết lập.</The>}
+    </>
+  );
+}
+
+// ===== Tính số liệu theo ngày =====
+function tinhDong(dsTo: To[], so: SoLieu[], ngay: string, ngayTruoc: string | null, ct: ChiTieu): Dong[] {
+  const theo = (d: string | null) => new Map(so.filter((x) => x.ngay === d).map((x) => [x.to_dan_pho, x]));
+  const nay = theo(ngay), truoc = theo(ngayTruoc);
+  return dsTo.map((t) => {
+    const a = nay.get(t.ma), b = truoc.get(t.ma);
+    const mau = a?.mau_so || (ct.mau_so_ho ? t.so_ho : 0);
+    const lam = a?.da_lam ?? 0;
+    const tl = mau ? (lam / mau) * 100 : 0;
+    const tlTruoc = b && b.mau_so ? (b.da_lam / b.mau_so) * 100 : null;
+    return { ...t, mau, lam, tl, tang: a && b ? lam - b.da_lam : 0, tangTl: a && tlTruoc != null ? tl - tlTruoc : 0, coSo: !!a, coTruoc: !!b, capNhat: a?.cap_nhat ?? null, ghiChu: a?.ghi_chu ?? null };
+  });
+}
+const tong = (ds: Dong[]) => {
+  const co = ds.filter((x) => x.coSo);
+  const mau = co.reduce((s, x) => s + x.mau, 0), lam = co.reduce((s, x) => s + x.lam, 0);
+  return { mau, lam, tl: mau ? (lam / mau) * 100 : 0, tang: co.filter((x) => x.coTruoc).reduce((s, x) => s + x.tang, 0), soTo: co.length };
+};
+
+// ===== Tổng quan =====
+function TongQuanCt({ ct, dsTo, so: dsSo, tinh, cacNgay, ngayChon, duocNhap, moNhap }: { ct: ChiTieu; dsTo: To[]; so: SoLieu[]; tinh: Tinh[]; cacNgay: string[]; ngayChon: string; duocNhap: boolean; moNhap: () => void }) {
+  const [sx, setSx] = useState<{ cot: keyof Dong | 'chua'; tang: boolean }>({ cot: 'tl', tang: true });
+  const [tim, setTim] = useState('');
+  if (!ngayChon) return (
+    <The className="flex flex-col items-start gap-3 p-5 text-sm text-mo">
+      Chỉ tiêu này chưa có số liệu.
+      {duocNhap && <Nut kieu="chinh" icon={<Plus className="h-4 w-4" />} onClick={moNhap}>Nhập số liệu ngày đầu tiên</Nut>}
+    </The>
+  );
+  const vt = cacNgay.indexOf(ngayChon);
+  const ngayTruoc = vt > 0 ? cacNgay[vt - 1] : null;
+  const ds = tinhDong(dsTo, dsSo, ngayChon, ngayTruoc, ct);
+  const co = ds.filter((x) => x.coSo);
+  const T = tong(ds);
+  const Tt = ngayTruoc ? tong(tinhDong(dsTo, dsSo, ngayTruoc, null, ct)) : null;
+  const nguong = ct.nguong * 100;
+  const hoanThanh = co.filter((x) => x.tl >= nguong).length;
+  const hoanThanhTruoc = ngayTruoc ? tinhDong(dsTo, dsSo, ngayTruoc, null, ct).filter((x) => x.coSo && x.tl >= nguong).length : null;
+  const caoHon = co.filter((x) => x.tl >= T.tl).length;
+  const tinhNay = tinh.find((x) => x.ngay === ngayChon) ?? null;
+  const chuaNhap = ds.filter((x) => !x.coSo);
+  const mau = (p: number) => (p >= nguong ? 'text-[#15803D]' : p >= T.tl ? 'text-cam' : 'text-nguy');
+  const nenThanh = (p: number) => (p >= nguong ? 'bg-[#16A34A]' : p >= T.tl ? 'bg-[#D97706]' : 'bg-nguy');
+  const danhGia = (x: Dong) => !x.coSo ? <Chip nen="bg-nen-3" chu="text-mo">Chưa nhập</Chip>
+    : x.tl >= nguong ? <Chip nen="bg-[#DCFCE7]" chu="text-[#15803D]">Hoàn thành</Chip>
+    : x.tl >= T.tl ? <Chip nen="bg-cam-nhat" chu="text-cam">Chưa hoàn thành</Chip>
+    : <Chip nen="bg-nguy-nhat" chu="text-nguy">Chưa hoàn thành, thấp hơn TB phường</Chip>;
+  const muiTen = (n: number, le = 0, d = '') => n > 0 ? <span className="text-[#15803D]">▲ {le ? n.toFixed(le).replace('.', ',') : so(n)}{d}</span> : n < 0 ? <span className="text-nguy">▼ {le ? Math.abs(n).toFixed(le).replace('.', ',') : so(Math.abs(n))}{d}</span> : <span className="text-mo">— 0{d}</span>;
+
+  const giaTri = (x: Dong, c: keyof Dong | 'chua') => c === 'chua' ? x.mau - x.lam : x[c];
+  const bang = ds.filter((x) => !tim || x.ten.toLowerCase().includes(tim.toLowerCase()))
+    .sort((a, b) => { const va = giaTri(a, sx.cot), vb = giaTri(b, sx.cot); const k = typeof va === 'string' ? String(va).localeCompare(String(vb), 'vi') : Number(va) - Number(vb); return (sx.tang ? k : -k) || a.thu_tu - b.thu_tu; });
+  const Th = ({ c, ten, phai }: { c: keyof Dong | 'chua'; ten: string; phai?: boolean }) => (
+    <th className={cx('whitespace-nowrap px-2.5 py-2.5 font-semibold', phai && 'text-right')}>
+      <button className="inline-flex items-center gap-1 hover:text-do" onClick={() => setSx({ cot: c, tang: sx.cot === c ? !sx.tang : c === 'thu_tu' || c === 'ten' })}>
+        {ten}{sx.cot === c ? (sx.tang ? <ArrowUp className="h-3 w-3" /> : <ArrowDown className="h-3 w-3" />) : <ArrowUpDown className="h-3 w-3 opacity-40" />}
+      </button>
+    </th>
+  );
+
+  // Xu hướng: tỷ lệ chung của phường qua các ngày
+  const xuHuong = cacNgay.map((d) => ({ d, ...tong(tinhDong(dsTo, dsSo, d, null, ct)), tb: tinh.find((x) => x.ngay === d)?.tb_tinh ?? null })).filter((x) => x.soTo);
+
+  const xuatExcel = async () => {
+    const XLSX = await import('xlsx');
+    const hang = [...ds].sort((a, b) => a.thu_tu - b.thu_tu).map((x, i) => ({
+      'STT': i + 1, 'Tổ dân phố': x.ten, 'Phụ trách': x.can_bo ?? '', 'Chỉ tiêu': x.mau, 'Đã thực hiện': x.coSo ? x.lam : '', 'Tỷ lệ (%)': x.coSo ? +x.tl.toFixed(2) : '',
+      'Chưa thực hiện': x.coSo ? Math.max(0, x.mau - x.lam) : '', 'Biến động thực hiện': x.coSo && x.coTruoc ? x.tang : '', 'Biến động tỷ lệ (điểm %)': x.coSo && x.coTruoc ? +x.tangTl.toFixed(2) : '',
+      'Đánh giá': !x.coSo ? 'Chưa nhập' : x.tl >= nguong ? 'Hoàn thành' : x.tl >= T.tl ? 'Chưa hoàn thành' : 'Chưa hoàn thành, thấp hơn TB phường', 'Ghi chú': x.ghiChu ?? '',
+    }));
+    hang.push({ 'STT': '' as unknown as number, 'Tổ dân phố': 'Toàn phường', 'Phụ trách': '', 'Chỉ tiêu': T.mau, 'Đã thực hiện': T.lam, 'Tỷ lệ (%)': +T.tl.toFixed(2), 'Chưa thực hiện': T.mau - T.lam, 'Biến động thực hiện': T.tang, 'Biến động tỷ lệ (điểm %)': Tt ? +(T.tl - Tt.tl).toFixed(2) : '', 'Đánh giá': '', 'Ghi chú': '' });
+    const ws = XLSX.utils.json_to_sheet(hang);
+    ws['!cols'] = [6, 26, 20, 10, 12, 10, 12, 14, 16, 30, 30].map((w) => ({ wch: w }));
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Ket qua');
+    XLSX.writeFile(wb, `${ct.ma} ${ngayChon}.xlsx`);
+  };
+
+  const the = [
+    { nhan: 'Luỹ kế thực hiện', gt: so(T.lam), phu: `Mục tiêu ${so(T.mau)}`, d: Tt ? muiTen(T.tang) : null },
+    { nhan: 'Tỷ lệ', gt: pt(T.tl), phu: `Chỉ tiêu ${pt(nguong)}`, d: Tt ? muiTen(T.tl - Tt.tl, 2, '%') : null },
+    { nhan: 'Tổ dân phố hoàn thành chỉ tiêu', gt: <>{hoanThanh}<span className="text-base text-mo">/{dsTo.length}</span></>, phu: `Chưa hoàn thành ${dsTo.length - hoanThanh}`, d: hoanThanhTruoc != null ? muiTen(hoanThanh - hoanThanhTruoc) : null },
+    { nhan: 'TDP có tỷ lệ cao hơn trung bình phường', gt: <>{caoHon}<span className="text-base text-mo">/{co.length}</span></>, phu: `Thấp hơn trung bình ${co.length - caoHon}`, d: null },
+  ];
+
+  return (
+    <>
+      {tinhNay && (
+        <div className="grid overflow-hidden rounded-2xl bg-gradient-to-r from-ink-3 via-ink to-ink-2 text-white grid-cols-2 lg:grid-cols-4">
+          <div className="col-span-2 border-white/15 p-3.5 sm:p-4 lg:col-span-1 lg:border-r">
+            <div className="text-[11px] font-bold tracking-wider text-[#F0C9C4]">ĐỐI CHIẾU VỚI TOÀN TỈNH · {nd(ngayChon)}</div>
+            <div className="mt-1 text-lg font-extrabold">Phường Nam Đông Hà</div>
+            <div className="text-xs text-[#F0C9C4]">Theo trang theo dõi của Công an tỉnh</div>
+          </div>
+          <div className="border-white/15 p-3.5 sm:p-4 lg:border-r">
+            <div className="text-[11px] font-bold tracking-wider text-[#F0C9C4]">TỶ LỆ PHƯỜNG (TỈNH)</div>
+            <div className="mt-1 text-2xl font-extrabold text-vang">{tinhNay.mau_so && tinhNay.da_lam != null ? pt((tinhNay.da_lam / tinhNay.mau_so) * 100) : '—'}</div>
+            <div className="text-xs text-[#F0C9C4]">{tinhNay.da_lam != null && tinhNay.mau_so ? `${so(tinhNay.da_lam)}/${so(tinhNay.mau_so)} · còn ${so(Math.max(0, tinhNay.mau_so - tinhNay.da_lam))}` : ''}</div>
+          </div>
+          <div className="border-white/15 p-3.5 sm:p-4 lg:border-r">
+            <div className="text-[11px] font-bold tracking-wider text-[#F0C9C4]">TRUNG BÌNH TỈNH</div>
+            <div className="mt-1 text-2xl font-extrabold">{tinhNay.tb_tinh != null ? pt(Number(tinhNay.tb_tinh)) : '—'}</div>
+            <div className="text-xs text-[#F0C9C4]">{tinhNay.tb_tinh != null && tinhNay.mau_so && tinhNay.da_lam != null ? (() => { const c = (tinhNay.da_lam / tinhNay.mau_so) * 100 - Number(tinhNay.tb_tinh); return `Phường ${c >= 0 ? 'cao hơn' : 'thấp hơn'} ${Math.abs(c).toFixed(2).replace('.', ',')} điểm %`; })() : ''}</div>
+          </div>
+          <div className="col-span-2 p-3.5 sm:p-4 lg:col-span-1">
+            <div className="text-[11px] font-bold tracking-wider text-[#F0C9C4]">ĐÁNH GIÁ CỦA TỈNH</div>
+            <div className="mt-2">{tinhNay.danh_gia ? <span className={cx('inline-block rounded-lg bg-white px-2.5 py-1 text-sm font-bold', /chưa/i.test(tinhNay.danh_gia) ? 'text-nguy' : 'text-[#15803D]')}>{tinhNay.danh_gia}</span> : '—'}</div>
+          </div>
+        </div>
+      )}
+
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="m-0 text-[0.8125rem] font-extrabold uppercase tracking-wide text-do">Tổng quan kết quả thực hiện · {nd(ngayChon)}</h2>
+        <Nut icon={<Download className="h-4 w-4" />} onClick={xuatExcel}>Xuất Excel</Nut>
+      </div>
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {the.map((t) => (
+          <The key={t.nhan} as="div" className="flex flex-col gap-1 p-4">
+            <span className="text-[0.8125rem] text-mo">{t.nhan}</span>
+            <span className="so text-[1.625rem] font-extrabold leading-tight">{t.gt}</span>
+            <span className="text-xs text-mo">{t.phu}</span>
+            {t.d && <span className="mt-1 border-t border-vien pt-2 text-xs font-bold">{t.d}{ngayTruoc ? <span className="font-normal text-mo"> so với {nd(ngayTruoc)}</span> : null}</span>}
+          </The>
+        ))}
+      </div>
+      {chuaNhap.length > 0 && (
+        <div className="rounded-xl border border-[#F2DFA8] bg-cam-nhat px-4 py-2.5 text-[0.8125rem] text-cam-dam">
+          <b>{chuaNhap.length}/{dsTo.length}</b> tổ dân phố chưa có số liệu ngày {nd(ngayChon)}: {chuaNhap.map((x) => tenNgan(x.ten)).join(', ')}.
+        </div>
+      )}
+
+      {xuHuong.length > 1 && <XuHuong ds={xuHuong} nguong={nguong} />}
+
+      <h2 className="m-0 text-[0.8125rem] font-extrabold uppercase tracking-wide text-do">Phân tích xếp hạng tổ dân phố</h2>
+      <div className="grid gap-3 lg:grid-cols-3">
+        <XepHang tieuDe="Xếp hạng tỷ lệ" phu="Từ thấp đến cao" ds={[...co].sort((a, b) => a.tl - b.tl)} gt={(x) => x.tl} nhan={(x) => pt(x.tl, 1)} max={Math.max(100, ...co.map((x) => x.tl))} mau={(x) => nenThanh(x.tl)} />
+        <XepHang tieuDe="Biến động thực hiện" phu={ngayTruoc ? `So với ${nd(ngayTruoc)} · ít nhất trước` : 'Chưa có ngày trước để so sánh'} ds={[...co].filter((x) => x.coTruoc).sort((a, b) => a.tang - b.tang)} gt={(x) => Math.max(0, x.tang)} nhan={(x) => (x.tang > 0 ? '+' : '') + so(x.tang)} max={Math.max(1, ...co.map((x) => x.tang))} mau={(x) => (x.tang <= 0 ? 'bg-nguy' : 'bg-do')} />
+        <XepHang tieuDe="Biến động tỷ lệ" phu="Chênh lệch điểm % · ít nhất trước" ds={[...co].filter((x) => x.coTruoc).sort((a, b) => a.tangTl - b.tangTl)} gt={(x) => Math.max(0, x.tangTl)} nhan={(x) => (x.tangTl > 0 ? '+' : '') + x.tangTl.toFixed(2).replace('.', ',')} max={Math.max(0.01, ...co.map((x) => x.tangTl))} mau={(x) => (x.tangTl <= 0 ? 'bg-nguy' : 'bg-[#B98A12]')} />
+      </div>
+
+      <h2 className="m-0 text-[0.8125rem] font-extrabold uppercase tracking-wide text-do">Bảng chi tiết kết quả thực hiện</h2>
+      <The className="overflow-hidden">
+        <div className="flex flex-wrap items-center gap-2 p-3">
+          <span className="flex-1 text-sm font-bold">Danh sách kết quả theo tổ dân phố</span>
+          <input className={cx(lopO, 'min-h-10 w-56')} placeholder="Tìm tổ dân phố" value={tim} onChange={(e) => setTim(e.target.value)} />
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[980px] border-collapse text-[0.8125rem]">
+            <thead className="bg-nen-2 text-left text-[0.75rem] text-mo">
+              <tr>
+                <Th c="thu_tu" ten="STT" /><Th c="ten" ten="Tổ dân phố" /><th className="px-2.5 py-2.5 font-semibold">Phụ trách</th>
+                <Th c="mau" ten="Chỉ tiêu" phai /><Th c="lam" ten="Đã thực hiện" phai /><Th c="tl" ten="Tỷ lệ" phai /><Th c="chua" ten="Chưa thực hiện" phai />
+                <Th c="tang" ten="Biến động TH" phai /><Th c="tangTl" ten="Biến động tỷ lệ" phai /><th className="px-2.5 py-2.5 font-semibold">Đánh giá</th>
+              </tr>
+            </thead>
+            <tbody>
+              {bang.map((x, i) => (
+                <tr key={x.ma} className="border-t border-vien" title={x.ghiChu ?? undefined}>
+                  <td className="px-2.5 py-2 text-mo">{i + 1}</td>
+                  <td className="whitespace-nowrap px-2.5 py-2 font-bold text-do">{tenNgan(x.ten)}</td>
+                  <td className="px-2.5 py-2 text-mo">{x.can_bo ?? '—'}</td>
+                  <td className="so px-2.5 py-2 text-right">{x.coSo || x.mau ? so(x.mau) : '—'}</td>
+                  <td className="so px-2.5 py-2 text-right">{x.coSo ? so(x.lam) : '—'}</td>
+                  <td className={cx('so px-2.5 py-2 text-right font-extrabold', x.coSo ? mau(x.tl) : 'text-mo')}>{x.coSo ? pt(x.tl) : '—'}</td>
+                  <td className="so px-2.5 py-2 text-right">{x.coSo ? (x.mau > x.lam ? so(x.mau - x.lam) : '-') : '—'}</td>
+                  <td className="so px-2.5 py-2 text-right font-bold">{x.coSo && x.coTruoc ? muiTen(x.tang) : '—'}</td>
+                  <td className="so px-2.5 py-2 text-right font-bold">{x.coSo && x.coTruoc ? muiTen(x.tangTl, 2, '%') : '—'}</td>
+                  <td className="px-2.5 py-2">{danhGia(x)}</td>
+                </tr>
+              ))}
+            </tbody>
+            <tfoot className="bg-nen-2 font-extrabold text-do">
+              <tr className="border-t border-vien">
+                <td /><td className="whitespace-nowrap px-2.5 py-2.5">Toàn phường</td><td />
+                <td className="so px-2.5 py-2.5 text-right">{so(T.mau)}</td><td className="so px-2.5 py-2.5 text-right">{so(T.lam)}</td>
+                <td className="so px-2.5 py-2.5 text-right">{pt(T.tl)}</td><td className="so px-2.5 py-2.5 text-right">{so(Math.max(0, T.mau - T.lam))}</td>
+                <td className="so px-2.5 py-2.5 text-right">{Tt ? muiTen(T.tang) : '—'}</td><td className="so px-2.5 py-2.5 text-right">{Tt ? muiTen(T.tl - Tt.tl, 2, '%') : '—'}</td><td />
+              </tr>
+            </tfoot>
+          </table>
+        </div>
+        <div className="px-3 py-2 text-xs text-mo">Tỷ lệ chung tính trên các tổ đã có số liệu. Đánh giá so với mức chỉ tiêu {pt(nguong, 0)} và trung bình phường ({pt(T.tl)}).</div>
+      </The>
+    </>
+  );
+}
+
+function XepHang({ tieuDe, phu, ds, gt, nhan, max, mau }: { tieuDe: string; phu: string; ds: Dong[]; gt: (x: Dong) => number; nhan: (x: Dong) => string; max: number; mau: (x: Dong) => string }) {
+  return (
+    <The className="flex flex-col gap-2 p-4">
+      <div><div className="text-sm font-bold">{tieuDe}</div><div className="text-xs text-mo">{phu}</div></div>
+      {!ds.length && <div className="py-6 text-center text-xs text-mo">Chưa đủ số liệu</div>}
+      <div className="flex flex-col gap-1.5">
+        {ds.slice(0, 10).map((x) => (
+          <div key={x.ma} className="grid grid-cols-[104px_1fr_52px] items-center gap-2 text-xs">
+            <span className="truncate text-right text-mo-2">{tenNgan(x.ten)}</span>
+            <div className="h-3 overflow-hidden rounded bg-[#F1EEE7]"><div className={cx('h-full rounded', mau(x))} style={{ width: `${Math.max(2, Math.min(100, (gt(x) / max) * 100))}%` }} /></div>
+            <b className="so text-right">{nhan(x)}</b>
+          </div>
+        ))}
+      </div>
+    </The>
+  );
+}
+
+function XuHuong({ ds, nguong }: { ds: { d: string; tl: number; tb: number | null }[]; nguong: number }) {
+  const W = 1000, H = 220, L = 44, R = 16, Tp = 14, B = 30;
+  const gtri = [...ds.map((x) => x.tl), ...ds.flatMap((x) => (x.tb != null ? [Number(x.tb)] : [])), nguong];
+  const lo = Math.max(0, Math.floor((Math.min(...gtri) - 5) / 10) * 10), hi = Math.ceil((Math.max(...gtri) + 2) / 10) * 10;
+  const X = (i: number) => L + (ds.length === 1 ? 0 : (i * (W - L - R)) / (ds.length - 1));
+  const Y = (v: number) => Tp + ((hi - v) * (H - Tp - B)) / (hi - lo || 1);
+  const luoi = Array.from({ length: (hi - lo) / 10 + 1 }, (_, i) => lo + i * 10);
+  const coTb = ds.some((x) => x.tb != null);
+  const buoc = Math.ceil(ds.length / 12);
+  return (
+    <The className="flex flex-col gap-2 p-4">
+      <div className="flex flex-wrap items-start gap-2">
+        <div className="flex-1"><div className="text-sm font-bold">Diễn biến tỷ lệ thực hiện</div><div className="text-xs text-mo">Tỷ lệ chung của phường qua các ngày trích xuất</div></div>
+        <div className="flex gap-3 text-xs text-mo"><span><b className="text-do">—</b> Phường</span>{coTb && <span><b className="text-[#6B7280]">┅</b> TB tỉnh</span>}<span><b className="text-[#D4A017]">┅</b> Chỉ tiêu</span></div>
+      </div>
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label="Biểu đồ diễn biến tỷ lệ">
+        {luoi.map((v) => <g key={v}><line x1={L} x2={W - R} y1={Y(v)} y2={Y(v)} stroke="#EDE9E1" /><text x={L - 6} y={Y(v) + 4} textAnchor="end" fontSize="11" fill="#5B6170">{v}%</text></g>)}
+        {nguong >= lo && nguong <= hi && <line x1={L} x2={W - R} y1={Y(nguong)} y2={Y(nguong)} stroke="#D4A017" strokeDasharray="6 5" strokeWidth="1.5" />}
+        {coTb && <polyline fill="none" stroke="#9CA3AF" strokeWidth="2" strokeDasharray="5 4" points={ds.filter((x) => x.tb != null).map((x) => `${X(ds.indexOf(x))},${Y(Number(x.tb))}`).join(' ')} />}
+        <polygon fill="rgba(142,27,34,.07)" points={`${X(0)},${H - B} ${ds.map((x, i) => `${X(i)},${Y(x.tl)}`).join(' ')} ${X(ds.length - 1)},${H - B}`} />
+        <polyline fill="none" stroke="#8E1B22" strokeWidth="3" points={ds.map((x, i) => `${X(i)},${Y(x.tl)}`).join(' ')} />
+        {ds.map((x, i) => <g key={x.d}><circle cx={X(i)} cy={Y(x.tl)} r="4" fill="#fff" stroke="#8E1B22" strokeWidth="2"><title>{`${nd(x.d)}: ${pt(x.tl)}`}</title></circle>{i % buoc === 0 || i === ds.length - 1 ? <text x={X(i)} y={H - 10} textAnchor="middle" fontSize="11" fill="#5B6170">{nd(x.d).slice(0, 5)}</text> : null}</g>)}
+        <text x={X(ds.length - 1) - 6} y={Y(ds[ds.length - 1].tl) - 10} textAnchor="end" fontSize="12" fontWeight="700" fill="#8E1B22">{pt(ds[ds.length - 1].tl)}</text>
+      </svg>
+    </The>
+  );
+}
+
+// ===== Lịch sử =====
+function LichSuCt({ ct, so: dsSo, tinh, cacNgay, duocNhap, xem, sua, taiLai }: { ct: ChiTieu; so: SoLieu[]; tinh: Tinh[]; cacNgay: string[]; duocNhap: boolean; xem: (d: string) => void; sua: (d: string) => void; taiLai: () => Promise<void> }) {
+  const [xoa, setXoa] = useState<string | null>(null);
+  const [dang, setDang] = useState(false);
+  if (!cacNgay.length) return <The className="p-5 text-sm text-mo">Chưa có kỳ số liệu nào.</The>;
+  const dong = [...cacNgay].reverse().map((d) => {
+    const r = dsSo.filter((x) => x.ngay === d);
+    const mau = r.reduce((s, x) => s + x.mau_so, 0), lam = r.reduce((s, x) => s + x.da_lam, 0);
+    return { d, soTo: r.length, mau, lam, tl: mau ? (lam / mau) * 100 : 0, tinh: tinh.find((x) => x.ngay === d) };
+  });
+  const xacNhanXoa = async () => {
+    if (!xoa) return; setDang(true);
+    try { const { error } = await supabase.rpc('xoa_ct_tdp_ngay', { p_chi_tieu: ct.ma, p_ngay: xoa }); if (error) throw error; setXoa(null); await taiLai(); }
+    catch (e) { alert(loiDe(e)); } finally { setDang(false); }
+  };
+  return (
+    <The className="overflow-hidden">
+      <div className="p-4 text-sm font-bold">Các kỳ số liệu · {ct.ten}</div>
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[720px] text-[0.8125rem]">
+          <thead className="bg-nen-2 text-left text-[0.75rem] text-mo"><tr>
+            <th className="px-3 py-2.5">Ngày trích xuất</th><th className="px-3 py-2.5 text-right">Chỉ tiêu</th><th className="px-3 py-2.5 text-right">Đã thực hiện</th><th className="px-3 py-2.5 text-right">Tỷ lệ</th><th className="px-3 py-2.5 text-right">Tỉnh: TB tỉnh</th><th className="px-3 py-2.5" />
+          </tr></thead>
+          <tbody>
+            {dong.map((x) => (
+              <tr key={x.d} className="border-t border-vien">
+                <td className="px-3 py-2.5"><div className="font-bold text-do">{nd(x.d)}</div><div className="text-xs text-mo">{x.soTo}/16 tổ dân phố có số liệu</div></td>
+                <td className="so px-3 py-2.5 text-right">{so(x.mau)}</td>
+                <td className="so px-3 py-2.5 text-right font-bold text-[#15803D]">{so(x.lam)}</td>
+                <td className="so px-3 py-2.5 text-right font-extrabold">{pt(x.tl)}</td>
+                <td className="so px-3 py-2.5 text-right text-mo">{x.tinh?.tb_tinh != null ? pt(Number(x.tinh.tb_tinh)) : '—'}</td>
+                <td className="px-3 py-2.5"><div className="flex justify-end gap-1.5">
+                  <Nut onClick={() => xem(x.d)}>Xem</Nut>
+                  {duocNhap && <Nut onClick={() => sua(x.d)} icon={<Pencil className="h-4 w-4" />} ngan="">Sửa</Nut>}
+                  {duocNhap && <Nut kieu="nguy" onClick={() => setXoa(x.d)} icon={<Trash2 className="h-4 w-4" />} aria-label="Xoá kỳ" />}
+                </div></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <HopThoai mo={!!xoa} dong={() => setXoa(null)} tieuDe="Xoá số liệu ngày này?">
+        <p className="text-sm">Toàn bộ số liệu của <b>{ct.ten}</b> ngày <b>{xoa ? nd(xoa) : ''}</b> (16 tổ dân phố và số liệu tỉnh) sẽ bị xoá, không khôi phục được.</p>
+        <div className="mt-4 flex justify-end gap-2"><Nut onClick={() => setXoa(null)}>Huỷ</Nut><Nut kieu="nguy" dangChay={dang} onClick={xacNhanXoa}>Xoá</Nut></div>
+      </HopThoai>
+    </The>
+  );
+}
+
+// ===== Nhập số liệu =====
+type ONhap = { mau: string; lam: string; ghi: string };
+function NhapCt({ ct, dsTo, so: dsSo, tinh, ngayDau, xong }: { ct: ChiTieu; dsTo: To[]; so: SoLieu[]; tinh: Tinh[]; ngayDau: string; xong: (d: string) => Promise<void> }) {
+  const [ngayN, setNgayN] = useState(ngayDau || homNayVN());
+  const [o, setO] = useState<Record<string, ONhap>>({});
+  const [t, setT] = useState({ mau: '', lam: '', tb: '', dg: '' });
+  const [dang, setDang] = useState(false);
+  const [loi, setLoi] = useState<string | null>(null);
+
+  // Nạp số liệu ngày đang chọn; chưa có thì lấy mẫu số của kỳ gần nhất trước đó (hoặc số hộ)
+  useEffect(() => {
+    const nay = new Map(dsSo.filter((x) => x.ngay === ngayN).map((x) => [x.to_dan_pho, x]));
+    const truoc = new Map<string, SoLieu>();
+    dsSo.filter((x) => x.ngay < ngayN).forEach((x) => truoc.set(x.to_dan_pho, x));
+    const m: Record<string, ONhap> = {};
+    dsTo.forEach((to) => {
+      const a = nay.get(to.ma), b = truoc.get(to.ma);
+      m[to.ma] = { mau: String(a?.mau_so ?? b?.mau_so ?? (ct.mau_so_ho ? to.so_ho : '')), lam: a ? String(a.da_lam) : '', ghi: a?.ghi_chu ?? '' };
+    });
+    setO(m);
+    const ti = tinh.find((x) => x.ngay === ngayN);
+    setT({ mau: ti?.mau_so != null ? String(ti.mau_so) : '', lam: ti?.da_lam != null ? String(ti.da_lam) : '', tb: ti?.tb_tinh != null ? String(ti.tb_tinh).replace('.', ',') : '', dg: ti?.danh_gia ?? '' });
+  }, [ngayN, dsSo, tinh, dsTo, ct.mau_so_ho]);
+
+  const truocMap = useMemo(() => { const m = new Map<string, SoLieu>(); dsSo.filter((x) => x.ngay < ngayN).forEach((x) => m.set(x.to_dan_pho, x)); return m; }, [dsSo, ngayN]);
+  const sua = (ma: string, k: keyof ONhap, v: string) => setO((s) => ({ ...s, [ma]: { ...s[ma], [k]: k === 'ghi' ? v : v.replace(/[^\d]/g, '') } }));
+  const daNhap = Object.values(o).filter((x) => x.lam !== '').length;
+  const tongMau = dsTo.reduce((s, x) => s + (o[x.ma]?.lam !== '' ? Number(o[x.ma]?.mau || 0) : 0), 0);
+  const tongLam = dsTo.reduce((s, x) => s + Number(o[x.ma]?.lam || 0), 0);
+  const daCo = dsSo.some((x) => x.ngay === ngayN);
+
+  const luu = async () => {
+    setLoi(null);
+    const sai = dsTo.find((x) => o[x.ma]?.lam !== '' && !Number(o[x.ma]?.mau));
+    if (sai) { setLoi(`${sai.ten}: chưa có chỉ tiêu (mẫu số).`); return; }
+    setDang(true);
+    try {
+      const { error } = await supabase.rpc('luu_ct_tdp_so_lieu', {
+        p_chi_tieu: ct.ma, p_ngay: ngayN,
+        p_dong: dsTo.map((x) => ({ to_dan_pho: x.ma, mau_so: o[x.ma]?.mau ?? '', da_lam: o[x.ma]?.lam ?? '', ghi_chu: o[x.ma]?.ghi ?? '' })),
+        p_tinh: { mau_so: t.mau, da_lam: t.lam, tb_tinh: t.tb.replace(',', '.'), danh_gia: t.dg },
+      });
+      if (error) throw error;
+      await xong(ngayN);
+    } catch (e) { setLoi(loiDe(e)); } finally { setDang(false); }
+  };
+
+  return (
+    <>
+      <The className="flex flex-col gap-3 p-4">
+        <div className="flex flex-wrap items-end gap-3">
+          <O nhan="Ngày trích xuất"><input type="date" className={lopO} value={ngayN} max={homNayVN()} onChange={(e) => e.target.value && setNgayN(e.target.value)} /></O>
+          <div className="flex-1 text-[0.8125rem] text-mo">
+            {daCo ? <Chip nen="bg-cam-nhat" chu="text-cam">Ngày này đã có số liệu – lưu sẽ ghi đè</Chip> : <Chip nen="bg-xanh-nhat" chu="text-xanh">Kỳ mới</Chip>}
+            <div className="mt-1">Nhập <b>luỹ kế đã thực hiện</b> đến ngày trích xuất. Chỉ tiêu tự lấy theo kỳ trước{ct.mau_so_ho ? ' (mặc định bằng số hộ)' : ''}, sửa được khi có biến động. Để trống ô "Đã thực hiện" nếu tổ chưa có số liệu.</div>
+          </div>
+        </div>
+      </The>
+      <The className="overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[820px] text-[0.8125rem]">
+            <thead className="bg-nen-2 text-left text-[0.75rem] text-mo"><tr>
+              <th className="px-2.5 py-2.5">Tổ dân phố</th><th className="px-2.5 py-2.5 text-right">Số hộ</th><th className="w-32 px-2.5 py-2.5">Chỉ tiêu (mẫu số)</th>
+              <th className="px-2.5 py-2.5 text-right">Kỳ trước</th><th className="w-32 px-2.5 py-2.5">Đã thực hiện</th><th className="px-2.5 py-2.5 text-right">Tỷ lệ</th><th className="px-2.5 py-2.5">Ghi chú, khó khăn</th>
+            </tr></thead>
+            <tbody>
+              {dsTo.map((x) => {
+                const v = o[x.ma] ?? { mau: '', lam: '', ghi: '' };
+                const tl = v.lam !== '' && Number(v.mau) ? (Number(v.lam) / Number(v.mau)) * 100 : null;
+                const b = truocMap.get(x.ma);
+                const giam = b && v.lam !== '' && Number(v.lam) < b.da_lam;
+                return (
+                  <tr key={x.ma} className="border-t border-vien">
+                    <td className="px-2.5 py-1.5 font-semibold">{tenNgan(x.ten)}<div className="text-[11px] font-normal text-mo">{x.can_bo ?? ''}</div></td>
+                    <td className="so px-2.5 py-1.5 text-right text-mo">{so(x.so_ho)}</td>
+                    <td className="px-2.5 py-1.5"><input inputMode="numeric" className={cx(lopO, 'min-h-9 w-full text-right')} value={v.mau} onChange={(e) => sua(x.ma, 'mau', e.target.value)} /></td>
+                    <td className="so px-2.5 py-1.5 text-right text-mo">{b ? so(b.da_lam) : '—'}</td>
+                    <td className="px-2.5 py-1.5"><input inputMode="numeric" className={cx(lopO, 'min-h-9 w-full border-[#EBCF7A] bg-[#FFFBEA] text-right font-bold', giam && 'border-nguy')} value={v.lam} onChange={(e) => sua(x.ma, 'lam', e.target.value)} title={giam ? 'Thấp hơn kỳ trước' : undefined} /></td>
+                    <td className="so px-2.5 py-1.5 text-right font-bold">{tl != null ? pt(tl) : '—'}{giam && <div className="text-[11px] font-normal text-nguy">thấp hơn kỳ trước</div>}</td>
+                    <td className="px-2.5 py-1.5"><input className={cx(lopO, 'min-h-9 w-full')} value={v.ghi} onChange={(e) => sua(x.ma, 'ghi', e.target.value)} /></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+            <tfoot className="bg-nen-2 font-extrabold text-do"><tr className="border-t border-vien">
+              <td className="px-2.5 py-2.5">Toàn phường ({daNhap}/{dsTo.length} tổ)</td><td /><td className="so px-2.5 py-2.5 text-right">{so(tongMau)}</td><td />
+              <td className="so px-2.5 py-2.5 text-right">{so(tongLam)}</td><td className="so px-2.5 py-2.5 text-right">{tongMau ? pt((tongLam / tongMau) * 100) : '—'}</td><td />
+            </tr></tfoot>
+          </table>
+        </div>
+      </The>
+      <The className="flex flex-col gap-3 p-4">
+        <div className="text-sm font-bold">Số liệu đối chiếu của tỉnh (không bắt buộc)</div>
+        <div className="text-xs text-mo">Lấy từ trang theo dõi của Công an tỉnh cùng ngày trích xuất, để hiện dải "Đối chiếu với toàn tỉnh".</div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <O nhan="Chỉ tiêu của phường (tỉnh)"><input inputMode="numeric" className={lopO} value={t.mau} onChange={(e) => setT({ ...t, mau: e.target.value.replace(/[^\d]/g, '') })} /></O>
+          <O nhan="Đã thực hiện (tỉnh)"><input inputMode="numeric" className={lopO} value={t.lam} onChange={(e) => setT({ ...t, lam: e.target.value.replace(/[^\d]/g, '') })} /></O>
+          <O nhan="Trung bình toàn tỉnh (%)"><input inputMode="decimal" className={lopO} placeholder="vd 104,62" value={t.tb} onChange={(e) => setT({ ...t, tb: e.target.value.replace(/[^\d,.]/g, '') })} /></O>
+          <O nhan="Đánh giá của tỉnh">
+            <select className={lopO} value={t.dg} onChange={(e) => setT({ ...t, dg: e.target.value })}>
+              <option value="">—</option><option>Hoàn thành</option><option>Chưa hoàn thành</option><option>Chưa hoàn thành, thấp hơn trung bình toàn tỉnh</option>
+            </select>
+          </O>
+        </div>
+      </The>
+      {loi && <div className="rounded-xl bg-nguy-nhat px-4 py-2.5 text-sm text-nguy">{loi}</div>}
+      <div className="flex justify-end"><Nut kieu="chinh" icon={<Save className="h-4 w-4" />} dangChay={dang} onClick={luu}>Lưu số liệu ngày {nd(ngayN)}</Nut></div>
+    </>
+  );
+}
+
+// ===== Thiết lập (Cơ quan Thường trực) =====
+function ThietLap({ dsCt, dsTo, dv, taiLai }: { dsCt: ChiTieu[]; dsTo: To[]; dv: DonVi[]; taiLai: () => Promise<void> }) {
+  const [sua, setSua] = useState<Partial<ChiTieu> & { moi?: boolean } | null>(null);
+  const [suaTo, setSuaTo] = useState<To | null>(null);
+  const [dang, setDang] = useState(false);
+  const [loi, setLoi] = useState<string | null>(null);
+  const tenDv = (id: string | null) => dv.find((d) => d.id === id)?.ten ?? 'Chưa giao';
+  const luuCt = async () => {
+    if (!sua) return; setDang(true); setLoi(null);
+    try {
+      const { error } = await supabase.rpc('luu_ct_tdp_chi_tieu', { p: { ma: sua.ma, ten: sua.ten, chu_tri_id: sua.chu_tri_id ?? '', nguong: sua.nguong ?? 1, mau_so_ho: sua.mau_so_ho ?? true, thu_tu: sua.thu_tu ?? 99, hoat_dong: sua.hoat_dong ?? true } });
+      if (error) throw error; setSua(null); await taiLai();
+    } catch (e) { setLoi(loiDe(e)); } finally { setDang(false); }
+  };
+  const luuTo = async () => {
+    if (!suaTo) return; setDang(true); setLoi(null);
+    try {
+      const { error } = await supabase.rpc('luu_ct_tdp_to', { p: { ma: suaTo.ma, ten: suaTo.ten, so_ho: suaTo.so_ho, can_bo: suaTo.can_bo ?? '' } });
+      if (error) throw error; setSuaTo(null); await taiLai();
+    } catch (e) { setLoi(loiDe(e)); } finally { setDang(false); }
+  };
+  return (
+    <>
+      <The className="overflow-hidden">
+        <div className="flex items-center gap-2 p-4"><span className="flex-1 text-sm font-bold">Chỉ tiêu và cơ quan chủ trì nhập số liệu</span>
+          <Nut kieu="chinh" icon={<Plus className="h-4 w-4" />} onClick={() => setSua({ moi: true, ma: '', ten: '', nguong: 1, mau_so_ho: true, hoat_dong: true, thu_tu: dsCt.length + 1, chu_tri_id: null })}>Thêm chỉ tiêu</Nut></div>
+        <table className="w-full text-[0.8125rem]">
+          <thead className="bg-nen-2 text-left text-[0.75rem] text-mo"><tr><th className="px-3 py-2.5">Chỉ tiêu</th><th className="px-3 py-2.5">Cơ quan chủ trì</th><th className="px-3 py-2.5 text-right">Mức đạt</th><th className="px-3 py-2.5">Trạng thái</th><th /></tr></thead>
+          <tbody>{dsCt.map((c) => (
+            <tr key={c.ma} className="border-t border-vien">
+              <td className="px-3 py-2.5"><div className="font-semibold">{c.ten}</div><div className="text-xs text-mo">Mã {c.ma}{c.mau_so_ho ? ' · mẫu số mặc định = số hộ' : ''}</div></td>
+              <td className={cx('px-3 py-2.5 font-semibold', c.chu_tri_id ? 'text-do' : 'text-nguy')}>{tenDv(c.chu_tri_id)}</td>
+              <td className="so px-3 py-2.5 text-right">{pt(c.nguong * 100, 0)}</td>
+              <td className="px-3 py-2.5">{c.hoat_dong ? <Chip nen="bg-[#DCFCE7]" chu="text-[#15803D]">Đang theo dõi</Chip> : <Chip>Tạm ẩn</Chip>}</td>
+              <td className="px-3 py-2.5 text-right"><Nut icon={<Pencil className="h-4 w-4" />} onClick={() => setSua({ ...c })}>Sửa</Nut></td>
+            </tr>
+          ))}</tbody>
+        </table>
+      </The>
+      <The className="overflow-hidden">
+        <div className="p-4 text-sm font-bold">16 tổ dân phố (từ 30/06/2026)</div>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[560px] text-[0.8125rem]">
+            <thead className="bg-nen-2 text-left text-[0.75rem] text-mo"><tr><th className="px-3 py-2.5">Tổ dân phố</th><th className="px-3 py-2.5 text-right">Số hộ</th><th className="px-3 py-2.5">Cán bộ phụ trách</th><th /></tr></thead>
+            <tbody>{dsTo.map((x) => (
+              <tr key={x.ma} className="border-t border-vien">
+                <td className="px-3 py-2 font-semibold">{x.ten}</td><td className="so px-3 py-2 text-right">{so(x.so_ho)}</td><td className="px-3 py-2 text-mo">{x.can_bo ?? '—'}</td>
+                <td className="px-3 py-2 text-right"><Nut icon={<Pencil className="h-4 w-4" />} onClick={() => setSuaTo({ ...x })}>Sửa</Nut></td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+      </The>
+      <HopThoai mo={!!sua} dong={() => setSua(null)} tieuDe={sua?.moi ? 'Thêm chỉ tiêu' : 'Sửa chỉ tiêu'}>
+        {sua && <div className="flex flex-col gap-3">
+          <O nhan="Mã chỉ tiêu" goiY="Chữ in hoa, không dấu, vd VNEID2"><input className={lopO} value={sua.ma ?? ''} disabled={!sua.moi} onChange={(e) => setSua({ ...sua, ma: e.target.value.toUpperCase().replace(/[^A-Z0-9_]/g, '') })} /></O>
+          <O nhan="Tên chỉ tiêu"><input className={lopO} value={sua.ten ?? ''} onChange={(e) => setSua({ ...sua, ten: e.target.value })} /></O>
+          <O nhan="Cơ quan chủ trì nhập số liệu" goiY="Tài khoản của đơn vị này được nhập số liệu; các đơn vị khác chỉ xem.">
+            <select className={lopO} value={sua.chu_tri_id ?? ''} onChange={(e) => setSua({ ...sua, chu_tri_id: e.target.value || null })}>
+              <option value="">— Chưa giao (chỉ Thường trực nhập) —</option>
+              {dv.map((d) => <option key={d.id} value={d.id}>{d.ten}</option>)}
+            </select>
+          </O>
+          <div className="grid grid-cols-2 gap-3">
+            <O nhan="Mức đạt (%)"><input inputMode="numeric" className={lopO} value={Math.round((sua.nguong ?? 1) * 100)} onChange={(e) => setSua({ ...sua, nguong: Number(e.target.value.replace(/[^\d]/g, '') || 0) / 100 })} /></O>
+            <O nhan="Thứ tự"><input inputMode="numeric" className={lopO} value={sua.thu_tu ?? ''} onChange={(e) => setSua({ ...sua, thu_tu: Number(e.target.value.replace(/[^\d]/g, '') || 0) })} /></O>
+          </div>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={sua.mau_so_ho ?? true} onChange={(e) => setSua({ ...sua, mau_so_ho: e.target.checked })} /> Mẫu số mặc định bằng số hộ của tổ dân phố</label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={sua.hoat_dong ?? true} onChange={(e) => setSua({ ...sua, hoat_dong: e.target.checked })} /> Đang theo dõi (bỏ chọn để tạm ẩn)</label>
+          {loi && <div className="text-sm text-nguy">{loi}</div>}
+          <div className="flex justify-end gap-2"><Nut onClick={() => setSua(null)}>Huỷ</Nut><Nut kieu="chinh" dangChay={dang} onClick={luuCt} disabled={!sua.ma || !sua.ten}>Lưu</Nut></div>
+        </div>}
+      </HopThoai>
+      <HopThoai mo={!!suaTo} dong={() => setSuaTo(null)} tieuDe="Sửa tổ dân phố">
+        {suaTo && <div className="flex flex-col gap-3">
+          <O nhan="Tên"><input className={lopO} value={suaTo.ten} onChange={(e) => setSuaTo({ ...suaTo, ten: e.target.value })} /></O>
+          <O nhan="Số hộ"><input inputMode="numeric" className={lopO} value={suaTo.so_ho} onChange={(e) => setSuaTo({ ...suaTo, so_ho: Number(e.target.value.replace(/[^\d]/g, '') || 0) })} /></O>
+          <O nhan="Cán bộ phụ trách" goiY="vd: Đ/c Nguyễn Văn A (CSKV)"><input className={lopO} value={suaTo.can_bo ?? ''} onChange={(e) => setSuaTo({ ...suaTo, can_bo: e.target.value })} /></O>
+          {loi && <div className="text-sm text-nguy">{loi}</div>}
+          <div className="flex justify-end gap-2"><Nut onClick={() => setSuaTo(null)}>Huỷ</Nut><Nut kieu="chinh" dangChay={dang} onClick={luuTo}>Lưu</Nut></div>
+        </div>}
+      </HopThoai>
+    </>
+  );
+}

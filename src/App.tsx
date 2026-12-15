@@ -20,6 +20,7 @@ const SoCongVan = lazy(() => import('./pages/SoCongVan'));
 const BaoCaoTuan = lazy(() => import('./pages/BaoCaoTuan'));
 const BaoCaoThang = lazy(() => import('./pages/BaoCaoThang'));
 const VanBanDenDi = lazy(() => import('./pages/VanBanDenDi'));
+const ChiTieuTdp = lazy(() => import('./pages/ChiTieuTdp'));
 const CaiDatTrang = lazy(() => import('./pages/QuanTri').then((m) => ({ default: m.CaiDatTrang })));
 
 function Chan({ cho, hoac = false, children }: { cho: VaiTro[]; hoac?: boolean; children: ReactNode }) {
@@ -51,6 +52,7 @@ function CacTrang() {
           <Route path="so-cong-van" element={<SoCongVan />} />
           <Route path="bao-cao-tuan" element={<BaoCaoTuan />} />
           <Route path="bao-cao-thang" element={<BaoCaoThang />} />
+          <Route path="chi-tieu-de-an-06" element={<ChiTieuTdp />} />
           <Route path="van-ban" element={<Chan cho={['admin', 'quan_tri', 'don_vi']}><VanBanDenDi /></Chan>} />
           <Route path="quan-tri" element={<Chan cho={['admin']}><QuanTri /></Chan>} />
           <Route path="cai-dat" element={<Chan cho={['admin', 'quan_tri']}><CaiDatTrang /></Chan>} />
