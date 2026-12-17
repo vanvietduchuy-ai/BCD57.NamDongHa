@@ -1,4 +1,4 @@
-// Trang nhập kết quả Đề án 06 theo đơn vị (3 nhóm) — /nhap/<khoa> (chung) hoặc /to/<khoa> (tổ dân phố).
+// Trang nhập kết quả Đề án 06 theo đơn vị (4 khối) — /nhap/<khoa> (chung) hoặc /to/<khoa> (tổ dân phố).
 // Người nhập chọn đơn vị + họ tên, tích chọn công dân. Kết quả tính cho đơn vị phụ trách công dân.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
@@ -13,7 +13,7 @@ type Dan = [number, string, number | null, string | null, string | null, string,
 type DauTho = [number, string, string, string, string | null, string | null, string, number | null];
 type Dau = { nguon: string; ngay: string; nguoi: string | null; so_nha: string | null; dv: number | null };
 const soVN = (n: number) => n.toLocaleString('de-DE');
-const TEN_NHOM: Record<number, string> = { 1: 'Nhóm 1 · MTTQ, đoàn thể, cơ quan UBND, Đảng ủy', 2: 'Nhóm 2 · Trường học', 3: 'Nhóm 3 · Tổ CNSCĐ&ĐA06' };
+const TEN_NHOM: Record<number, string> = { 1: 'Khối 1 · UBMTTQ, tổ chức CT-XH, cơ quan tham mưu giúp việc Đảng ủy', 2: 'Khối 2 · Cơ quan, đơn vị thuộc UBND phường', 3: 'Khối 3 · Trường học công lập', 4: 'Khối 4 · Tổ CNSCĐ&ĐA06' };
 const luu = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* bỏ qua */ } };
 const doc = (k: string) => { try { return localStorage.getItem(k) ?? ''; } catch { return ''; } };
 const vt = (ma: string) => VIET_TAT[ma] ?? ma;
@@ -33,7 +33,7 @@ export default function NhapDonVi() {
   useEffect(() => {
     if (!mo.data || dvId) return;
     const daLuu = Number(doc('bcd57-dv-' + khoa)) || null;
-    const macDinh = mo.data.to_khoa ? mo.data.don_vi.find((d) => d.nhom === 3 && d.to === mo.data!.to_khoa)?.id ?? null : null;
+    const macDinh = mo.data.to_khoa ? mo.data.don_vi.find((d) => d.nhom === 4 && d.to === mo.data!.to_khoa)?.id ?? null : null;
     const chon = mo.data.don_vi.some((d) => d.id === daLuu) ? daLuu : macDinh;
     setDvId(chon);
     if (chon && doc('bcd57-to-nguoi')) setVao(true);
@@ -57,7 +57,7 @@ export default function NhapDonVi() {
           <div className="mb-1.5 text-sm font-semibold">1. Đơn vị của người nhập</div>
           <select value={dvId ?? ''} onChange={(e) => setDvId(Number(e.target.value) || null)} className="h-12 w-full rounded-xl border border-vien-2 bg-white px-3 text-base outline-none focus:border-do">
             <option value="">— Chọn đơn vị —</option>
-            {[1, 2, 3].map((n) => <optgroup key={n} label={TEN_NHOM[n]}>{m.don_vi.filter((d) => d.nhom === n).map((d) => <option key={d.id} value={d.id}>{d.ten}{d.so ? ` (${soVN(d.so)} người)` : ''}</option>)}</optgroup>)}
+            {[1, 2, 3, 4].map((n) => <optgroup key={n} label={TEN_NHOM[n]}>{m.don_vi.filter((d) => d.nhom === n).map((d) => <option key={d.id} value={d.id}>{d.ten}{d.so ? ` (${soVN(d.so)} người)` : ''}</option>)}</optgroup>)}
           </select>
           {dv && <div className="mt-1.5 text-xs text-mo">{TEN_NHOM[dv.nhom]}</div>}
           <div className="mb-1.5 mt-4 text-sm font-semibold">2. Họ tên, chức vụ người nhập</div>
@@ -142,7 +142,7 @@ function ManNhap({ khoa, m, dv, nguoi, doi }: { khoa: string; m: Mo; dv: Dv; ngu
     const { error } = await supabase.rpc('ct_tdp_nhap_tich', { p_khoa: khoa, p_dv: dv.id, p_nguoi: nguoi, p_dan: p[0], p_ct: ct, p_bat: bat, p_so_nha: so_nha ?? null });
     if (error) { setDau((x0) => { const x = new Map(x0); if (cu) x.set(k, cu); else x.delete(k); return x; }); setTb({ chu: loiDe(error), loi: true }); return; }
     const chu = p[7] != null && p[7] !== dv.id ? m.don_vi.find((d) => d.id === p[7]) : null;
-    if (bat && chu) setTb({ chu: `Đã lưu — kết quả tính cho ${chu.ten} (nhóm ${chu.nhom}).` });
+    if (bat && chu) setTb({ chu: `Đã lưu — kết quả tính cho ${chu.ten} (khối ${chu.nhom}).` });
   };
   const bam = (p: Dan, c: Mo['chi_tieu'][number]) => {
     const d = dau.get(`${p[0]}|${c.ma}`);
@@ -160,7 +160,7 @@ function ManNhap({ khoa, m, dv, nguoi, doi }: { khoa: string; m: Mo; dv: Dv; ngu
       <div className="grid items-center gap-0.5 border-t border-[#F0EBE7] py-1.5 pl-2.5 pr-1.5 first:border-t-0" style={luoi}>
         <div className="min-w-0"><div className="truncate text-[0.875rem] font-semibold">{p[1]}{p[6] === 'bo_sung' && <span className="ml-1 rounded bg-[#EFF6FF] px-1 text-[10px] font-semibold text-[#1D4ED8]">bổ sung</span>}</div>
           <div className="truncate text-[11px] text-mo">{p[2] ?? '—'} · {tenToMa(p[5])} · {p[3] ?? ''}</div>
-          {chu && <div className={cx('truncate text-[10.5px] font-semibold', chu.id === dv.id ? 'text-[#15803D]' : 'text-[#B45309]')}>{chu.id === dv.id ? 'Thuộc đơn vị mình' : `Thuộc ${chu.ten} · nhóm ${chu.nhom}`}</div>}</div>
+          {chu && <div className={cx('truncate text-[10.5px] font-semibold', chu.id === dv.id ? 'text-[#15803D]' : 'text-[#B45309]')}>{chu.id === dv.id ? 'Thuộc đơn vị mình' : `Thuộc ${chu.ten} · khối ${chu.nhom}`}</div>}</div>
         {cts.map((c) => {
           const d = dau.get(`${p[0]}|${c.ma}`);
           return (
@@ -290,7 +290,7 @@ function ThemNgoai({ khoa, m, dv, nguoi, xong }: { khoa: string; m: Mo; dv: Dv; 
   return (
     <section className="flex flex-col gap-2.5 rounded-2xl border border-vien bg-white p-3.5">
       <div className="text-sm font-semibold">Thêm công dân ngoài danh sách</div>
-      <div className="-mt-1.5 text-xs text-mo">Công dân không có trong danh sách giao nhưng đã được hỗ trợ hoàn thành. Tính 1 người hoàn thành cho <b>{dv.ten}</b> (nhóm {dv.nhom}) ở mỗi nội dung được chọn.</div>
+      <div className="-mt-1.5 text-xs text-mo">Công dân không có trong danh sách giao nhưng đã được hỗ trợ hoàn thành. Tính 1 người hoàn thành cho <b>{dv.ten}</b> (khối {dv.nhom}) ở mỗi nội dung được chọn.</div>
       <input value={ten} onChange={(e) => setTen(e.target.value)} placeholder="Họ và tên công dân" className={o} />
       <div className="grid grid-cols-[110px_1fr] gap-2">
         <input inputMode="numeric" maxLength={4} value={ns} onChange={(e) => setNs(e.target.value.replace(/\D/g, ''))} placeholder="Năm sinh" className={o} />

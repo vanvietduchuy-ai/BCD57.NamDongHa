@@ -1,4 +1,4 @@
-// Kết quả theo đơn vị phụ trách (3 nhóm) + quản lý đơn vị, liên kết nhập chung — cho Phòng VH-XH / Thường trực.
+// Kết quả theo đơn vị phụ trách (4 khối) + quản lý đơn vị, liên kết nhập chung — cho Phòng VH-XH / Thường trực.
 import { useState } from 'react';
 import { loiDe, supabase } from '../lib/supabase';
 import { useDuLieu } from '../lib/useDuLieu';
@@ -11,9 +11,10 @@ type Ct = { ma: string; ten: string; hoat_dong?: boolean };
 const soVN = (n: number) => n.toLocaleString('de-DE');
 const pt = (a: number, b: number) => (b ? (a / b * 100).toFixed(1).replace('.', ',') + '%' : '—');
 const NHOM: Record<number, [string, string, string]> = {
-  1: ['Nhóm 1', 'UBMTTQ, các tổ chức CT-XH, cơ quan thuộc UBND phường, cơ quan tham mưu giúp việc Đảng ủy', '#1D4ED8'],
-  2: ['Nhóm 2', '07 trường học trên địa bàn', '#7C3AED'],
-  3: ['Nhóm 3', '16 Tổ CNSCĐ&ĐA06', '#B45309'],
+  1: ['Khối 1', 'UBMTTQ, các tổ chức CT-XH, cơ quan tham mưu giúp việc Đảng ủy', '#1D4ED8'],
+  2: ['Khối 2', 'Cơ quan, đơn vị thuộc UBND phường', '#0F766E'],
+  3: ['Khối 3', '07 trường học công lập', '#7C3AED'],
+  4: ['Khối 4', '16 Tổ CNSCĐ&ĐA06', '#B45309'],
 };
 const mauTl = (t: number) => (t >= 100 ? '#15803D' : t >= 70 ? '#65A30D' : t >= 40 ? '#D97706' : '#DC2626');
 
@@ -49,12 +50,12 @@ export function KetQuaDonVi({ dsCt, coQuyen }: { dsCt: Ct[]; coQuyen?: boolean }
     const phai = xs.reduce((a, x) => a + x.phai, 0);
     return { phai, bs: xs.reduce((a, x) => a + x.bo_sung, 0), ct: cts.map((c) => { const da = xs.reduce((a, x) => a + (kq(x.id, c.ma)?.da ?? 0), 0); const hn = xs.reduce((a, x) => a + (kq(x.id, c.ma)?.hom_nay ?? 0), 0); return { c, da, hn }; }) };
   };
-  const tinNhac = `📢 BCĐ 57 PHƯỜNG NAM ĐÔNG HÀ\nV/v cập nhật kết quả tích hợp BHYT, tài khoản ASXH trên VNeID và QUANGTRI-S\n\nCác cơ quan, đơn vị, trường học, Tổ CNSCĐ&ĐA06 cập nhật kết quả hằng ngày tại link chung:\n🔗 ${link.replace(/^https?:\/\//, '')}\n\n✅ Cách làm: mở link → chọn đơn vị của mình → ghi họ tên người nhập → tìm công dân và chạm vào ô BHYT / ASXH / QTS khi đã hoàn thành.\n• Làm cho công dân của đơn vị khác: vẫn tích, kết quả tính cho đơn vị phụ trách công dân đó.\n• Công dân ngoài danh sách: dùng mục "＋ Ngoài DS", tính cho đơn vị người nhập.\n\nLink có thông tin công dân, đề nghị không chia sẻ ra ngoài. Trân trọng!`;
+  const tinNhac = `📢 BCĐ 57 PHƯỜNG NAM ĐÔNG HÀ\nV/v cập nhật kết quả tích hợp BHYT, tài khoản ASXH trên VNeID và QUANGTRI-S\n\nCác cơ quan, đơn vị, trường học, Tổ CNSCĐ&ĐA06 cập nhật kết quả hằng ngày tại link chung:\n🔗 ${link.replace(/^https?:\/\//, '')}\n\n✅ Cách làm: mở link → chọn đơn vị của mình (theo khối) → ghi họ tên người nhập → tìm công dân và chạm vào ô BHYT / ASXH / QTS khi đã hoàn thành.\n• Làm cho công dân của đơn vị khác: vẫn tích, kết quả tính cho đơn vị phụ trách công dân đó.\n• Công dân ngoài danh sách: dùng mục "＋ Ngoài DS", tính cho đơn vị người nhập.\n\nLink có thông tin công dân, đề nghị không chia sẻ ra ngoài. Trân trọng!`;
 
   return (
     <section className="overflow-hidden rounded-xl border border-vien bg-white">
       <div className="bg-gradient-to-r from-[#6E1212] to-[#B23A22] px-4 py-3 text-white">
-        <div className="text-[0.9375rem] font-bold">Kết quả theo đơn vị phụ trách · 3 nhóm</div>
+        <div className="text-[0.9375rem] font-bold">Kết quả theo đơn vị phụ trách · 4 khối</div>
         <div className="text-xs text-[#F6DCD8]">Mỗi công dân do 1 đơn vị chịu trách nhiệm; người nhập làm cho công dân đơn vị khác thì tính cho đơn vị phụ trách công dân đó. "Bổ sung" = công dân ngoài danh sách, tính cho đơn vị người nhập.</div>
       </div>
       <div className="flex flex-wrap items-center gap-2 border-b border-vien px-4 py-2.5 text-[0.8125rem]">
@@ -64,8 +65,8 @@ export function KetQuaDonVi({ dsCt, coQuyen }: { dsCt: Ct[]; coQuyen?: boolean }
         {tb && <div className="w-full text-xs font-semibold text-do">{tb}</div>}
       </div>
 
-      <div className="grid gap-px bg-vien sm:grid-cols-3">
-        {[1, 2, 3].map((n) => { const t = tongNhom(n); const [ten, mo, mau] = NHOM[n]; return (
+      <div className="grid gap-px bg-vien sm:grid-cols-2 xl:grid-cols-4">
+        {[1, 2, 3, 4].map((n) => { const t = tongNhom(n); const [ten, mo, mau] = NHOM[n]; return (
           <div key={n} className="bg-white px-4 py-3">
             <div className="text-xs font-bold" style={{ color: mau }}>{ten} <span className="font-normal text-mo">· {mo}</span></div>
             <div className="mt-1 text-[11px] text-mo">Phải thực hiện <b className="text-den">{soVN(t.phai)}</b> người{t.bs ? ` · bổ sung ${soVN(t.bs)}` : ''}</div>
@@ -86,7 +87,7 @@ export function KetQuaDonVi({ dsCt, coQuyen }: { dsCt: Ct[]; coQuyen?: boolean }
               <th className="px-2 py-2 text-right">Hôm nay</th><th className="px-2 py-2 text-right">Hỗ trợ ĐV khác</th><th className="px-3 py-2 text-left">Đánh giá</th></tr>
           </thead>
           <tbody>
-            {[1, 2, 3].map((n) => [
+            {[1, 2, 3, 4].map((n) => [
               <tr key={'h' + n} className="border-t-2 border-vien bg-[#FBF6EF]"><td colSpan={cts.length + 5} className="px-3 py-1.5 text-xs font-bold" style={{ color: NHOM[n][2] }}>{NHOM[n][0]} · {NHOM[n][1]}</td></tr>,
               ...dvs.filter((x) => x.nhom === n).map((x) => {
                 const t = tlDv(x); const hn = cts.reduce((a, c) => a + (kq(x.id, c.ma)?.hom_nay ?? 0), 0);
@@ -128,21 +129,21 @@ function QuanLyDonVi({ ds, dong, xong }: { ds: DvTH[]; dong: () => void; xong: (
     if (error) setLoi(loiDe(error)); else { if (!id) setTen(''); await xong(); }
   };
   return (
-    <HopThoai mo dong={dong} tieuDe="Quản lý đơn vị thực hiện (3 nhóm)" rong="max-w-2xl">
+    <HopThoai mo dong={dong} tieuDe="Quản lý đơn vị thực hiện (4 khối)" rong="max-w-2xl">
       <div className="flex flex-col gap-3 text-[0.8125rem]">
         <div className="flex flex-wrap gap-2">
           <input value={ten} onChange={(e) => setTen(e.target.value)} placeholder="Tên đơn vị mới" className="h-10 min-w-[200px] flex-1 rounded-md border border-vien-2 px-2" />
-          <select value={nhom} onChange={(e) => setNhom(Number(e.target.value))} className="h-10 rounded-md border border-vien-2 px-2">{[1, 2, 3].map((n) => <option key={n} value={n}>{NHOM[n][0]}</option>)}</select>
+          <select value={nhom} onChange={(e) => setNhom(Number(e.target.value))} className="h-10 rounded-md border border-vien-2 px-2">{[1, 2, 3, 4].map((n) => <option key={n} value={n}>{NHOM[n][0]}</option>)}</select>
           <Nut kieu="chinh" dangChay={dang} disabled={!ten.trim()} onClick={() => luu(null, ten, nhom, true)}>Thêm</Nut>
         </div>
         {loi && <div className="font-semibold text-nguy">{loi}</div>}
         <div className="max-h-[55vh] overflow-auto rounded-lg border border-vien">
           <table className="w-full">
-            <thead className="sticky top-0 bg-nen-2 text-left text-[0.6875rem] text-mo"><tr><th className="px-2 py-2">Đơn vị</th><th className="px-2 py-2">Nhóm</th><th className="px-2 py-2 text-right">Người giao</th><th className="px-2 py-2">Hoạt động</th></tr></thead>
+            <thead className="sticky top-0 bg-nen-2 text-left text-[0.6875rem] text-mo"><tr><th className="px-2 py-2">Đơn vị</th><th className="px-2 py-2">Khối</th><th className="px-2 py-2 text-right">Người giao</th><th className="px-2 py-2">Hoạt động</th></tr></thead>
             <tbody>{ds.map((x) => (
               <tr key={x.id} className={cx('border-t border-vien', !x.hoat_dong && 'opacity-50')}>
                 <td className="px-2 py-1.5">{x.ten}</td>
-                <td className="px-2 py-1.5"><select value={x.nhom} onChange={(e) => luu(x.id, x.ten, Number(e.target.value), x.hoat_dong)} className="h-8 rounded border border-vien-2 px-1">{[1, 2, 3].map((n) => <option key={n} value={n}>{NHOM[n][0]}</option>)}</select></td>
+                <td className="px-2 py-1.5"><select value={x.nhom} onChange={(e) => luu(x.id, x.ten, Number(e.target.value), x.hoat_dong)} className="h-8 rounded border border-vien-2 px-1">{[1, 2, 3, 4].map((n) => <option key={n} value={n}>{NHOM[n][0]}</option>)}</select></td>
                 <td className="so px-2 py-1.5 text-right">{x.phai || '—'}</td>
                 <td className="px-2 py-1.5"><input type="checkbox" checked={x.hoat_dong} onChange={(e) => luu(x.id, x.ten, x.nhom, e.target.checked)} /></td>
               </tr>))}</tbody>

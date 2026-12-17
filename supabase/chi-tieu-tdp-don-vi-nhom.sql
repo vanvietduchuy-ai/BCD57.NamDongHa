@@ -249,3 +249,9 @@ do $x$ begin execute replace(pg_get_functiondef('public.ct_tdp_dan_nap(text,text
   'ids := ids || did; if coalesce(trim(o->>''don_vi''), '''') <> '''' then update public.ct_tdp_dan set don_vi_id = public.ct_tdp_dv_theo_ten(o->>''don_vi'') where id = did; end if;'); end $x$;
 notify pgrst, 'reload schema';
 select (select count(*) from public.ct_tdp_dv) so_dv, (select gia_tri from public.ct_tdp_cai_dat where khoa = 'khoa_nhap_chung') khoa;
+
+-- (17/12/2026, văn bản V3) Chia 4 khối: 1 = UBMTTQ, CT-XH, cơ quan tham mưu giúp việc Đảng ủy; 2 = cơ quan UBND; 3 = trường học; 4 = Tổ CNSCĐ&ĐA06
+alter table public.ct_tdp_dv drop constraint if exists ct_tdp_dv_nhom_check;
+update public.ct_tdp_dv set nhom = case when loai in ('mttq','dang') then 1 when loai = 'ubnd' then 2 when loai = 'truong' then 3 when loai = 'to' then 4 else nhom end;
+alter table public.ct_tdp_dv add constraint ct_tdp_dv_nhom_check check (nhom in (1, 2, 3, 4));
+-- ct_tdp_dv_theo_ten / ct_tdp_dv_luu sửa tương ứng (replace trên định nghĩa hàm)
