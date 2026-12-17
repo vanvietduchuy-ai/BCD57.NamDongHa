@@ -255,3 +255,6 @@ alter table public.ct_tdp_dv drop constraint if exists ct_tdp_dv_nhom_check;
 update public.ct_tdp_dv set nhom = case when loai in ('mttq','dang') then 1 when loai = 'ubnd' then 2 when loai = 'truong' then 3 when loai = 'to' then 4 else nhom end;
 alter table public.ct_tdp_dv add constraint ct_tdp_dv_nhom_check check (nhom in (1, 2, 3, 4));
 -- ct_tdp_dv_theo_ten / ct_tdp_dv_luu sửa tương ứng (replace trên định nghĩa hàm)
+
+-- (17/12/2026) Bỏ liên kết riêng từng tổ, chỉ dùng link nhập chung /nhap/<khoa_nhap_chung>
+update public.ct_tdp_to_dan_pho set khoa_nhap = null;

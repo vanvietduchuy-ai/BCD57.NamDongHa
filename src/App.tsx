@@ -73,8 +73,7 @@ export default function App() {
           {/* Liên kết theo dõi nhanh chỉ tiêu Đề án 06 – không cần đăng nhập */}
           <Route path="/xem/:khoa" element={<Suspense fallback={<DangTai />}><TheoDoiCongKhai /></Suspense>} />
           <Route path="/da06" element={<Suspense fallback={<DangTai />}><TheoDoiCongKhai khoaMacDinh="da06" /></Suspense>} />
-          <Route path="/to/:khoa" element={<Suspense fallback={<DangTai />}><NhapDonVi /></Suspense>} />
-          <Route path="/nhap/:khoa" element={<Suspense fallback={<DangTai />}><NhapDonVi /></Suspense>} />
+                    <Route path="/nhap/:khoa" element={<Suspense fallback={<DangTai />}><NhapDonVi /></Suspense>} />
           <Route path="*" element={<CacTrang />} />
         </Routes>
       </BrowserRouter>
