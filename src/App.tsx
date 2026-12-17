@@ -22,7 +22,7 @@ const BaoCaoThang = lazy(() => import('./pages/BaoCaoThang'));
 const VanBanDenDi = lazy(() => import('./pages/VanBanDenDi'));
 const ChiTieuTdp = lazy(() => import('./pages/ChiTieuTdp'));
 const TheoDoiCongKhai = lazy(() => import('./pages/TheoDoiCongKhai'));
-const NhapToDanPho = lazy(() => import('./pages/NhapToDanPho'));
+const NhapDonVi = lazy(() => import('./pages/NhapDonVi'));
 const CaiDatTrang = lazy(() => import('./pages/QuanTri').then((m) => ({ default: m.CaiDatTrang })));
 
 function Chan({ cho, hoac = false, children }: { cho: VaiTro[]; hoac?: boolean; children: ReactNode }) {
@@ -73,7 +73,8 @@ export default function App() {
           {/* Liên kết theo dõi nhanh chỉ tiêu Đề án 06 – không cần đăng nhập */}
           <Route path="/xem/:khoa" element={<Suspense fallback={<DangTai />}><TheoDoiCongKhai /></Suspense>} />
           <Route path="/da06" element={<Suspense fallback={<DangTai />}><TheoDoiCongKhai khoaMacDinh="da06" /></Suspense>} />
-          <Route path="/to/:khoa" element={<Suspense fallback={<DangTai />}><NhapToDanPho /></Suspense>} />
+          <Route path="/to/:khoa" element={<Suspense fallback={<DangTai />}><NhapDonVi /></Suspense>} />
+          <Route path="/nhap/:khoa" element={<Suspense fallback={<DangTai />}><NhapDonVi /></Suspense>} />
           <Route path="*" element={<CacTrang />} />
         </Routes>
       </BrowserRouter>

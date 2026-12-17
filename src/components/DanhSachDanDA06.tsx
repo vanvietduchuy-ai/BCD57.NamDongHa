@@ -16,7 +16,7 @@ export const layNoNha = (dc: string | null) => {
 };
 
 // ===== Đọc file danh sách =====
-type DongDs = { stt: number | null; ho_ten: string; nam_sinh: number | null; dia_chi: string; so_nha: string; da: string[] };
+type DongDs = { stt: number | null; ho_ten: string; nam_sinh: number | null; dia_chi: string; so_nha: string; da: string[]; don_vi?: string };
 export type ToDs = { sheet: string; to: ToNgan | null; cot: string[]; dong: DongDs[]; mau: number; khongRo: number; trungToKhac: { ten: string; so: number } | null; chon: boolean };
 const MAU = new Set(['nguyen van a', 'le thi b', 'tran van c', 'pham thi d']);
 function cotChiTieu(h: string, dsCt: CtNgan[]): string | null {
@@ -35,13 +35,15 @@ export async function docFileDanhSach(file: File, dsCt: CtNgan[], dsTo: ToNgan[]
   const kq: ToDs[] = [];
   for (const ten of wb.SheetNames) {
     const rows = XLSX.utils.sheet_to_json<unknown[]>(wb.Sheets[ten], { header: 1, raw: true, defval: null });
-    const iH = rows.findIndex((r) => r.some((c) => typeof c === 'string' && boDau(c) === 'ho ten'));
+    const laTen = (c: string) => ['ho ten', 'ho va ten'].includes(boDau(c));
+    const iH = rows.findIndex((r) => r.some((c) => typeof c === 'string' && laTen(c)));
     if (iH < 0) continue;
     const h = rows[iH].map((c) => String(c ?? ''));
-    const iTen = h.findIndex((c) => boDau(c) === 'ho ten');
+    const iTen = h.findIndex((c) => laTen(c));
+    const iDv = h.findIndex((c) => boDau(c).startsWith('don vi'));
     const iNam = h.findIndex((c) => boDau(c).includes('nam sinh') || boDau(c).includes('ngay sinh'));
     const iDc = h.findIndex((c) => boDau(c).includes('dia chi') || boDau(c).includes('thuong tru'));
-    const iStt = h.findIndex((c) => boDau(c) === 'stt');
+    const iStt = h.findIndex((c) => boDau(c).startsWith('stt'));
     const cot: { i: number; ma: string }[] = [];
     h.forEach((c, i) => { const ma = cotChiTieu(c, dsCt); if (ma && !cot.some((x) => x.ma === ma)) cot.push({ i, ma }); });
     const sn = boDau(ten).replace(/^tdp\s*/, 'to dan pho ');
@@ -61,7 +63,7 @@ export async function docFileDanhSach(file: File, dsCt: CtNgan[], dsTo: ToNgan[]
         if (v.startsWith('da ') || v === 'da' || v.includes('da tich') || v === 'x' || v === 'co') { da.push(ma); return; }
         khongRo++;
       });
-      dong.push({ stt: iStt >= 0 ? Number(r[iStt]) || null : null, ho_ten: ht, nam_sinh: ns, dia_chi: dc, so_nha: layNoNha(dc), da });
+      dong.push({ stt: iStt >= 0 ? Number(r[iStt]) || null : null, ho_ten: ht, nam_sinh: ns, dia_chi: dc, so_nha: layNoNha(dc), da, ...(iDv >= 0 && r[iDv] ? { don_vi: String(r[iDv]).trim() } : {}) });
     }
     kq.push({ sheet: ten, to, cot: cot.map((x) => x.ma), dong, mau, khongRo, trungToKhac: null, chon: !!to && dong.length > 0 });
   }
