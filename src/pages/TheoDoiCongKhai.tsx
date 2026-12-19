@@ -7,6 +7,7 @@ import { useDuLieu } from '../lib/useDuLieu';
 import { ngayGio } from '../lib/dinhDang';
 import { tenNganCt } from '../components/ChiTieuDA06';
 import { cx, DangTai } from '../components/ui';
+import { ThongKeNhap } from '../components/ThongKeNhapDA06';
 import TongHopDA06, { type THGhi, type THGiao, type THVd } from '../components/TongHopDA06';
 import ChiTietChiTieuDA06 from '../components/ChiTietChiTieuDA06';
 const BanDo3D = lazy(() => import('../components/BanDo3D'));
@@ -17,6 +18,7 @@ type Tinh = { chi_tieu: string; ngay: string; mau_so: number | null; da_lam: num
 type GoiDuLieu = { chi_tieu: Ct[]; to_dan_pho: To[]; tinh: Tinh[]; van_dong?: THVd[]; ghi_chu?: THGhi[]; giao?: THGiao[] };
 const TONG_HOP = '__tong_hop';
 const BAN_DO = '__ban_do';
+const DON_VI = '__don_vi';
 
 export default function TheoDoiCongKhai({ khoaMacDinh }: { khoaMacDinh?: string } = {}) {
   const { khoa: kp } = useParams();
@@ -77,6 +79,10 @@ export default function TheoDoiCongKhai({ khoaMacDinh }: { khoaMacDinh?: string 
               className={cx('shrink-0 rounded-xl border px-3.5 py-2 text-sm font-semibold transition', maCt === BAN_DO ? 'border-do bg-do text-white shadow-sm shadow-do/20' : 'border-vien-2 bg-white text-mo-2 hover:bg-nen-2')}>
               Bản đồ 3D
             </button>
+            <button onClick={() => setMaCt(DON_VI)}
+              className={cx('shrink-0 rounded-xl border px-3.5 py-2 text-sm font-semibold transition', maCt === DON_VI ? 'border-do bg-do text-white shadow-sm shadow-do/20' : 'border-vien-2 bg-white text-mo-2 hover:bg-nen-2')}>
+              Theo đơn vị nhập
+            </button>
             {coThe.map((c) => (
               <button key={c.ma} onClick={() => setMaCt(c.ma)}
                 className={cx('shrink-0 rounded-xl border px-3.5 py-2 text-sm font-semibold transition', c.ma === maCt ? 'border-do bg-do text-white shadow-sm shadow-do/20' : 'border-vien-2 bg-white text-mo-2 hover:bg-nen-2')}>
@@ -88,6 +94,8 @@ export default function TheoDoiCongKhai({ khoaMacDinh }: { khoaMacDinh?: string 
 
         {maCt === TONG_HOP ? (
           <TongHopDA06 du={{ dsCt: data.chi_tieu, dsTo: data.to_dan_pho, tinh: data.tinh, vanDong: data.van_dong ?? [], ghiChu: data.ghi_chu ?? [] }} />
+        ) : maCt === DON_VI ? (
+          <ThongKeNhap khoa={khoa} />
         ) : maCt === BAN_DO ? (
           <Suspense fallback={<DangTai chu="Đang tải bản đồ…" />}>
             <BanDo3D du={{ dsCt: data.chi_tieu, dsTo: data.to_dan_pho, tinh: data.tinh, vanDong: data.van_dong ?? [], ghiChu: data.ghi_chu ?? [], giao: data.giao ?? [] }} />
