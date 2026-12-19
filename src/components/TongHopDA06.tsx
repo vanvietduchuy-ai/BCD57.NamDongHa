@@ -43,15 +43,20 @@ export default function TongHopDA06({ du, tieuDe = 'Tổng hợp kết quả cá
 
   // Vận động theo tổ: lần cập nhật gần nhất tính đến ngày đang xem
   const dVd = [...new Set(vanDong.map((v) => v.ngay))].filter((d) => d <= ngay).sort().pop() ?? null;
-  const vdNgay = vanDong.filter((v) => v.ngay === dVd);
-  const dVdT = [...new Set(vanDong.map((v) => v.ngay))].filter((d) => dVd != null && d < dVd).sort().pop() ?? null;
-  const vdTruoc = vanDong.filter((v) => v.ngay === dVdT);
-  const ctVd = the.filter((t) => vdNgay.some((v) => v.chi_tieu === t.c.ma));
+  // Số cộng dồn của tổ tại một ngày = lần cập nhật gần nhất tính đến ngày đó (mỗi tổ/chỉ tiêu cập nhật vào ngày khác nhau)
+  const tai = (ct: string, to: string, d: string | null, nghiem = false) => {
+    if (!d) return null;
+    let x: THVd | null = null;
+    for (const v of vanDong) if (v.chi_tieu === ct && v.to_dan_pho === to && (nghiem ? v.ngay < d : v.ngay <= d) && (!x || v.ngay > x.ngay)) x = v;
+    return x;
+  };
+  const ctVd = the.filter((t) => dVd != null && vanDong.some((v) => v.chi_tieu === t.c.ma && v.ngay <= dVd));
   const ghiNgay = new Map(ghiChu.filter((g) => g.ngay === dVd).map((g) => [g.to_dan_pho, g.ghi_chu]));
   const bangVd = dsTo.map((to) => {
     const theo: Record<string, number> = {};
-    ctVd.forEach((t) => { theo[t.c.ma] = vdNgay.find((v) => v.chi_tieu === t.c.ma && v.to_dan_pho === to.ma)?.so_luong ?? 0; });
-    const tongTruoc = dVdT ? ctVd.reduce((a, t) => a + (vdTruoc.find((v) => v.chi_tieu === t.c.ma && v.to_dan_pho === to.ma)?.so_luong ?? 0), 0) : null;
+    ctVd.forEach((t) => { theo[t.c.ma] = tai(t.c.ma, to.ma, dVd)?.so_luong ?? 0; });
+    const coTruoc = ctVd.some((t) => tai(t.c.ma, to.ma, dVd, true));
+    const tongTruoc = coTruoc ? ctVd.reduce((a, t) => a + (tai(t.c.ma, to.ma, dVd, true)?.so_luong ?? 0), 0) : null;
     const tong = Object.values(theo).reduce((a, b) => a + b, 0);
     return { to, theo, tong, ngayTang: tongTruoc != null ? tong - tongTruoc : null, ghi: ghiNgay.get(to.ma) ?? null, ...tachGhiChu(ghiNgay.get(to.ma)) };
   });
@@ -177,7 +182,7 @@ export default function TongHopDA06({ du, tieuDe = 'Tổng hợp kết quả cá
                 <td /><td className="px-2.5 py-2.5">Tổng cộng</td>
                 {ctVd.length > 1 && ctVd.map((t) => <td key={t.c.ma} className="so px-3 py-2.5 text-right">{soVN(bangVd.reduce((a, x) => a + (x.theo[t.c.ma] ?? 0), 0))}</td>)}
                 <td className="so px-3 py-2.5">{soVN(bangVd.reduce((a, x) => a + x.tong, 0))}</td>
-                <td className="so px-3 py-2.5 text-right">{(() => { const t = ctVd.reduce((a, c) => a + (tinh.find((x) => x.chi_tieu === c.c.ma && x.ngay === dVd)?.vd_tang_ngay ?? NaN), 0); return Number.isFinite(t) ? '+' + soVN(t) : dVdT ? '+' + soVN(bangVd.reduce((a, x) => a + (x.ngayTang ?? 0), 0)) : '—'; })()}</td>
+                <td className="so px-3 py-2.5 text-right">{(() => { const t = ctVd.reduce((a, c) => a + (tinh.find((x) => x.chi_tieu === c.c.ma && x.ngay === dVd)?.vd_tang_ngay ?? NaN), 0); return Number.isFinite(t) ? '+' + soVN(t) : bangVd.some((x) => x.ngayTang != null) ? '+' + soVN(bangVd.reduce((a, x) => a + (x.ngayTang ?? 0), 0)) : '—'; })()}</td>
                 <td className="px-2.5 py-2.5 text-center text-xs">{bangVd.length - thieuBc.length}/{bangVd.length} đủ</td><td />
               </tr></tfoot>
             </table>

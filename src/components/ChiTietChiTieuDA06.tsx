@@ -37,7 +37,12 @@ export default function ChiTietChiTieuDA06({ du }: { du: DuLieuTH }) {
 
   // --- Kết quả vận động do tổ báo cáo: chỉ dùng để xếp hạng tổ
   const dVd = ganNhat(vanDong, ngay), dVdT = dVd ? ganNhat(vanDong, dVd, true) : null;
-  const vdTo = (d: string | null) => new Map(vanDong.filter((x) => x.ngay === d).map((x) => [x.to_dan_pho, x.so_luong]));
+  // Số cộng dồn của tổ tại ngày d = lần cập nhật gần nhất tính đến ngày đó (các tổ cập nhật vào ngày khác nhau)
+  const vdTo = (d: string | null) => {
+    const m = new Map<string, { n: string; v: number }>();
+    if (d) vanDong.forEach((x) => { if (x.ngay <= d) { const c = m.get(x.to_dan_pho); if (!c || x.ngay > c.n) m.set(x.to_dan_pho, { n: x.ngay, v: x.so_luong }); } });
+    return new Map([...m].map(([k, x]) => [k, x.v]));
+  };
   const vdNay = vdTo(dVd), vdTruoc = vdTo(dVdT);
   const ghi = new Map(ghiChu.filter((g) => g.ngay === dVd).map((g) => [g.to_dan_pho, g.ghi_chu]));
   // Số phải thực hiện của tổ: số giao chính thức; chưa giao thì tạm phân bổ tổng số phải thực hiện toàn phường theo số hộ

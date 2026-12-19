@@ -47,7 +47,9 @@ export default function TheoDoiCongKhai({ khoaMacDinh }: { khoaMacDinh?: string 
 
   const ct = data.chi_tieu.find((c) => c.ma === maCt) ?? null;
   // Thời điểm cập nhật gần nhất
-  const capNhatCuoi = data.tinh.reduce<string | null>((m, x) => (x.cap_nhat && (!m || x.cap_nhat > m) ? x.cap_nhat : m), null);
+  const capNhatTinh = data.tinh.reduce<string | null>((m, x) => (x.cap_nhat && (!m || x.cap_nhat > m) ? x.cap_nhat : m), null);
+  const ngayVd = (data.van_dong ?? []).reduce<string | null>((m, x) => (!m || x.ngay > m ? x.ngay : m), null);
+  const capNhatCuoi = ngayVd && (!capNhatTinh || ngayVd > capNhatTinh.slice(0, 10)) ? null : capNhatTinh;
 
   return (
     <div className="chu-ct min-h-dvh bg-nen pb-10 text-den">
@@ -59,7 +61,7 @@ export default function TheoDoiCongKhai({ khoaMacDinh }: { khoaMacDinh?: string 
             <div className="truncate text-[0.9375rem] font-extrabold text-do">BCĐ 57 · Phường Nam Đông Hà</div>
             <div className="truncate text-[11px] text-mo">Theo dõi nhanh chỉ tiêu Đề án 06 · chỉ xem</div>
           </div>
-          {capNhatCuoi && <span className="hidden rounded-full bg-nen-2 px-3 py-1 text-xs text-mo sm:inline">Cập nhật {ngayGio(capNhatCuoi)}</span>}
+          {(capNhatCuoi || ngayVd) && <span className="hidden rounded-full bg-nen-2 px-3 py-1 text-xs text-mo sm:inline">Cập nhật {capNhatCuoi ? ngayGio(capNhatCuoi) : `ngày ${ngayVd!.slice(8, 10)}/${ngayVd!.slice(5, 7)}`}</span>}
         </div>
       </header>
 
