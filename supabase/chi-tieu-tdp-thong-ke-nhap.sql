@@ -29,3 +29,5 @@ revoke all on function public.ct_tdp_thong_ke_nhap(text) from public;
 grant execute on function public.ct_tdp_thong_ke_nhap(text) to anon, authenticated;
 notify pgrst, 'reload schema';
 select jsonb_array_length(public.ct_tdp_thong_ke_nhap('da06')->'luot') so_dong;
+
+-- (19/12) thêm khoá 'da' (số công dân đơn vị phụ trách đã thực hiện, lũy kế) — replace trên định nghĩa hàm
