@@ -190,7 +190,8 @@ const mauPt = (t: number) => (t >= 100 ? '#15803D' : t >= 70 ? '#65A30D' : t >= 
 
 // ===== Chi tiết một đơn vị: làm cho đơn vị nào, được đơn vị nào làm giúp, danh sách công dân đã tích & ai tích =====
 type ChiTiet = { so: number; cho_khac: [number, number][]; duoc_giup: [number, number][]; ds: [number, string, number | null, string, string | null, string, string | null, number | null, number | null, string, string | null, string][] | null };
-function ChiTietDonVi({ khoa, dv, dsDv, cts, ky, homNay, nhanKy, nguoi, dong }: { khoa?: string; dv: { id: number; ten: string }; dsDv: { id: number; ten: string; nhom: number }[]; cts: { ma: string; ten: string }[]; ky: string; homNay: string; nhanKy: string; nguoi: Map<string, { n: number; cuoi: string }>; dong: () => void }) {
+const COT_CT = ['ASXH', 'BHYT', 'QTS', 'DDSN'];
+function ChiTietDonVi({ khoa, dv, dsDv, ky, homNay, nhanKy, nguoi, dong }: { khoa?: string; dv: { id: number; ten: string }; dsDv: { id: number; ten: string; nhom: number }[]; cts: { ma: string; ten: string }[]; ky: string; homNay: string; nhanKy: string; nguoi: Map<string, { n: number; cuoi: string }>; dong: () => void }) {
   const tu = ky === 'hn' ? homNay : ky === 'hq' ? cong(homNay, -1) : ky === '7' ? cong(homNay, -6) : '2020-01-01';
   const den = ky === 'hq' ? cong(homNay, -1) : homNay;
   const dl = useDuLieu(async () => {
@@ -203,67 +204,126 @@ function ChiTietDonVi({ khoa, dv, dsDv, cts, ky, homNay, nhanKy, nguoi, dong }: 
   const tenDv = (id: number | null) => dsDv.find((x) => x.id === id)?.ten ?? '—';
   const gio = (iso: string) => new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
   const ds = dl.data?.ds ?? null;
-  // Gom theo công dân
-  const nhom = useMemo(() => {
-    if (!ds) return [];
-    const m = new Map<number, { id: number; ten: string; ns: number | null; to: string; dc: string | null; chu: number | null; bs: boolean; luot: { ct: string; nguoi: string | null; dvn: number | null; luc: string; sn: string | null }[] }>();
-    ds.forEach(([id, ten, ns, to, dc, ct, ng, dvn, chu, luc, sn, nds]) => {
-      if (loc === 'nhap' ? dvn !== dv.id : chu !== dv.id) return;
-      const c = m.get(id) ?? { id, ten, ns, to, dc, chu, bs: nds === 'bo_sung', luot: [] };
-      c.luot.push({ ct, nguoi: ng, dvn, luc, sn }); m.set(id, c);
+  const tong = (a: [number, number][]) => a.reduce((t, x) => t + x[1], 0);
+  const choKhac = dl.data ? tong(dl.data.cho_khac) : 0;
+  const duocGiup = dl.data ? tong(dl.data.duoc_giup) : 0;
+  const tuLam = dl.data ? dl.data.so - choKhac - duocGiup : 0;
+  type Dong = { id: number; ten: string; ns: number | null; to: string; dc: string | null; chu: number | null; bs: boolean; ct: Record<string, { nguoi: string | null; dvn: number | null; luc: string; sn: string | null }>; luc: string };
+  const gom = (k: 'nhap' | 'cua') => {
+    const m = new Map<number, Dong>();
+    (ds ?? []).forEach(([id, ten, ns, to, dc, ct, ng, dvn, chu, luc, sn, nds]) => {
+      if (k === 'nhap' ? dvn !== dv.id : chu !== dv.id) return;
+      const c = m.get(id) ?? { id, ten, ns, to, dc, chu, bs: nds === 'bo_sung', ct: {}, luc };
+      c.ct[ct] = { nguoi: ng, dvn, luc, sn }; if (luc > c.luc) c.luc = luc; m.set(id, c);
     });
-    const q = tim.trim().toLowerCase();
-    return [...m.values()].filter((c) => !q || c.ten.toLowerCase().includes(q) || c.luot.some((l) => (l.nguoi ?? '').toLowerCase().includes(q)))
-      .sort((a, b) => (b.luot[0]?.luc ?? '').localeCompare(a.luot[0]?.luc ?? ''));
-  }, [ds, loc, dv.id, tim]);
-  const tenTo = (ma: string) => ma.replace(/^tdp0?/, 'TDP ');
+    return [...m.values()].sort((a, b) => b.luc.localeCompare(a.luc));
+  };
+  const dsNhap = useMemo(() => gom('nhap'), [ds, dv.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dsCua = useMemo(() => gom('cua'), [ds, dv.id]); // eslint-disable-line react-hooks/exhaustive-deps
+  const q = tim.trim().toLowerCase();
+  const hien = (loc === 'nhap' ? dsNhap : dsCua).filter((c) => !q || c.ten.toLowerCase().includes(q) || Object.values(c.ct).some((l) => (l.nguoi ?? '').toLowerCase().includes(q)));
+  const tenTo = (ma: string) => ma.replace(/^tdp0?/i, 'TDP ');
+  const Hop = ({ nhan, so, mau, giai }: { nhan: string; so: number; mau: string; giai: string }) => (
+    <div className="rounded-lg border border-vien bg-white p-2.5">
+      <div className="text-[11px] font-semibold text-mo">{nhan}</div>
+      <div className="so text-xl font-extrabold" style={{ color: mau }}>{soVN(so)} <span className="text-xs font-semibold text-mo">lượt</span></div>
+      <div className="text-[11px] leading-snug text-mo">{giai}</div>
+    </div>
+  );
   return (
-    <HopThoai mo dong={dong} tieuDe={dv.ten} rong="max-w-3xl">
-      <div className="flex flex-col gap-3 text-[0.8125rem]">
-        <div className="text-xs text-mo">Kỳ: {nhanKy}{dl.data ? ` · ${soVN(dl.data.so)} lượt liên quan` : ''}</div>
+    <HopThoai mo dong={dong} tieuDe={dv.ten} rong="max-w-4xl">
+      <div className="flex flex-col gap-4 text-[0.8125rem]">
+        <div className="text-xs text-mo">Kỳ xem: <b className="text-den">{nhanKy}</b> (đổi kỳ ở các nút phía trên bảng thống kê)</div>
         {dl.loi && <HopLoi loi={dl.loi} taiLai={dl.taiLai} />}
         {!dl.data && !dl.loi && <DangTai />}
         {dl.data && <>
-          <div className="grid gap-2 sm:grid-cols-2">
-            <div className="rounded-lg border border-[#FDE68A] bg-[#FFFBEB] p-2.5">
-              <div className="mb-1 text-xs font-bold text-[#B45309]">Đơn vị này làm cho đơn vị khác</div>
-              {dl.data.cho_khac.length ? dl.data.cho_khac.sort((a, b) => b[1] - a[1]).map(([id, n]) => <div key={String(id)} className="flex justify-between gap-2"><span>{tenDv(id)}</span><b className="so">{soVN(n)} lượt</b></div>) : <div className="text-mo">Không có</div>}
-            </div>
-            <div className="rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] p-2.5">
-              <div className="mb-1 text-xs font-bold text-[#1D4ED8]">Đơn vị khác làm giúp công dân của đơn vị này</div>
-              {dl.data.duoc_giup.length ? dl.data.duoc_giup.sort((a, b) => b[1] - a[1]).map(([id, n]) => <div key={String(id)} className="flex justify-between gap-2"><span>{tenDv(id)}</span><b className="so">{soVN(n)} lượt</b></div>) : <div className="text-mo">Không có</div>}
+          {/* 1. Tổng quan */}
+          <div>
+            <div className="mb-1.5 text-xs font-bold uppercase tracking-wide text-do">Tổng quan</div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+              <Hop nhan="Tự làm cho công dân của mình" so={tuLam} mau="#15803D" giai="Người của đơn vị tích cho công dân thuộc danh sách đơn vị" />
+              <Hop nhan="Làm giúp đơn vị khác" so={choKhac} mau="#B45309" giai="Người của đơn vị tích cho công dân thuộc đơn vị khác → tính chỉ tiêu cho đơn vị kia" />
+              <Hop nhan="Được đơn vị khác làm giúp" so={duocGiup} mau="#1D4ED8" giai="Đơn vị khác tích cho công dân của đơn vị → tính chỉ tiêu cho đơn vị này" />
             </div>
           </div>
-          {nguoi.size > 0 && ds && <div className="rounded-lg border border-vien p-2.5"><div className="mb-1 text-xs font-bold">Người nhập của đơn vị</div>
-            <div className="flex flex-wrap gap-x-4 gap-y-1">{[...nguoi].sort((a, b) => b[1].n - a[1].n).map(([t, v]) => <span key={t}><b>{t}</b> · {soVN(v.n)} lượt · {gio(v.cuoi)}</span>)}</div></div>}
-          {ds == null ? (
-            <div className="rounded-lg bg-nen px-3 py-2.5 text-xs text-mo">Danh sách họ tên công dân và người tích chỉ xem được khi đăng nhập hệ thống (Chỉ tiêu Đề án 06 → thẻ Theo dõi nhập liệu → bấm vào đơn vị), để bảo vệ thông tin cá nhân.</div>
-          ) : <>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {([['nhap', 'Công dân do đơn vị này tích'], ['cua', 'Công dân của đơn vị đã được tích']] as const).map(([k, t]) =>
-                <button key={k} onClick={() => setLoc(k)} className={cx('rounded-full border px-3 py-1 text-xs font-semibold', loc === k ? 'border-do bg-do text-white' : 'border-vien-2 bg-white text-mo')}>{t}</button>)}
-              <input value={tim} onChange={(e) => setTim(e.target.value)} placeholder="Tìm tên công dân / người tích" className="ml-auto h-8 min-w-[180px] rounded-md border border-vien-2 px-2 text-xs" />
-            </div>
-            <div className="max-h-[50vh] overflow-auto rounded-lg border border-vien">
-              {nhom.length === 0 && <div className="px-3 py-6 text-center text-mo">Không có công dân nào trong kỳ này.</div>}
-              {nhom.map((c) => (
-                <div key={c.id} className="border-t border-vien px-3 py-2 first:border-t-0">
-                  <div className="flex flex-wrap items-baseline gap-x-2">
-                    <b>{c.ten}</b><span className="text-xs text-mo">{c.ns ?? ''} · {tenTo(c.to)}{c.dc ? ' · ' + c.dc : ''}</span>
-                    {c.bs && <span className="rounded bg-[#F5F3FF] px-1 text-[10px] font-semibold text-[#7C3AED]">bổ sung</span>}
-                    {loc === 'nhap' && c.chu !== dv.id && <span className="rounded bg-[#FFFBEB] px-1 text-[10px] font-semibold text-[#B45309]">thuộc {tenDv(c.chu)}</span>}
-                  </div>
-                  <div className="mt-1 flex flex-wrap gap-1.5">
-                    {c.luot.map((l, i) => (
-                      <span key={i} className="rounded-md bg-[#F0FDF4] px-2 py-0.5 text-[11px]">
-                        <b className="text-[#15803D]">✓ {VT[l.ct] ?? l.ct}{l.sn ? ` (số ${l.sn})` : ''}</b> · {l.nguoi ?? '—'}{loc === 'cua' && l.dvn !== dv.id ? <i className="not-italic text-[#1D4ED8]"> ({tenDv(l.dvn)})</i> : null} · {gio(l.luc)}
-                      </span>))}
+          {/* 2. Làm giúp / được giúp */}
+          {(dl.data.cho_khac.length > 0 || dl.data.duoc_giup.length > 0) && (
+            <div className="grid gap-3 sm:grid-cols-2">
+              {([['Đã làm giúp các đơn vị', dl.data.cho_khac, '#B45309'], ['Được các đơn vị làm giúp', dl.data.duoc_giup, '#1D4ED8']] as const).map(([t, a, mau]) => (
+                <div key={t}>
+                  <div className="mb-1.5 text-xs font-bold uppercase tracking-wide text-do">{t}</div>
+                  <div className="overflow-hidden rounded-lg border border-vien">
+                    {a.length ? [...a].sort((x, y) => y[1] - x[1]).map(([id, n]) => (
+                      <div key={String(id)} className="flex justify-between gap-2 border-t border-vien px-3 py-1.5 first:border-t-0"><span>{tenDv(id)}</span><b className="so" style={{ color: mau }}>{soVN(n)} lượt</b></div>
+                    )) : <div className="px-3 py-1.5 text-mo">Không có</div>}
                   </div>
                 </div>
               ))}
             </div>
-            <div className="text-[11px] text-mo">{soVN(nhom.length)} công dân · {soVN(nhom.reduce((a, c) => a + c.luot.length, 0))} lượt{cts.length ? '' : ''}</div>
-          </>}
+          )}
+          {/* 4. Người nhập */}
+          {nguoi.size > 0 && ds && (
+            <div>
+              <div className="mb-1.5 text-xs font-bold uppercase tracking-wide text-do">Người nhập của đơn vị</div>
+              <div className="overflow-hidden rounded-lg border border-vien">
+                {[...nguoi].sort((a, b) => b[1].n - a[1].n).map(([t, v]) => (
+                  <div key={t} className="flex justify-between gap-2 border-t border-vien px-3 py-1.5 first:border-t-0"><b>{t}</b><span className="text-mo"><b className="so text-den">{soVN(v.n)}</b> lượt · lần cuối {gio(v.cuoi)}</span></div>
+                ))}
+              </div>
+            </div>
+          )}
+          {/* 5. Danh sách công dân */}
+          <div>
+            <div className="mb-1.5 text-xs font-bold uppercase tracking-wide text-do">Danh sách công dân đã được tích</div>
+            {ds == null ? (
+              <div className="rounded-lg bg-nen px-3 py-2.5 text-xs text-mo">Họ tên công dân và người tích chỉ xem được khi đăng nhập hệ thống (Chỉ tiêu Đề án 06 → thẻ Theo dõi nhập liệu → bấm vào đơn vị), để bảo vệ thông tin cá nhân.</div>
+            ) : <>
+              <div className="mb-2 flex flex-wrap items-center gap-1.5">
+                {([['nhap', `Do đơn vị này tích (${dsNhap.length})`], ['cua', `Công dân của đơn vị được tích (${dsCua.length})`]] as const).map(([k, t]) =>
+                  <button key={k} onClick={() => setLoc(k)} className={cx('rounded-full border px-3 py-1 text-xs font-semibold', loc === k ? 'border-do bg-do text-white' : 'border-vien-2 bg-white text-mo')}>{t}</button>)}
+                <input value={tim} onChange={(e) => setTim(e.target.value)} placeholder="Tìm tên công dân / người tích" className="h-8 min-w-[180px] flex-1 rounded-md border border-vien-2 px-2 text-xs sm:ml-auto sm:flex-none" />
+              </div>
+              <div className="mb-1.5 text-[11px] text-mo">{loc === 'nhap' ? 'Những công dân mà người của đơn vị này đã tích. Dòng ghi "thuộc …" là công dân của đơn vị khác (chỉ tiêu tính cho đơn vị đó).' : 'Những công dân trong danh sách của đơn vị này đã được tích — kể cả do đơn vị khác tích giúp (ghi tên đơn vị trong ngoặc).'}</div>
+              <div className="max-h-[50vh] overflow-auto rounded-lg border border-vien">
+                <table className="w-full min-w-[640px] border-collapse text-[12px]">
+                  <thead className="sticky top-0 z-10 bg-nen text-[11px] text-mo">
+                    <tr>
+                      <th className="w-8 px-2 py-1.5 text-right">#</th>
+                      <th className="px-2 py-1.5 text-left">Công dân</th>
+                      {COT_CT.map((c) => <th key={c} className="w-14 px-1 py-1.5 text-center">{VT[c]}</th>)}
+                      <th className="px-2 py-1.5 text-left">Người tích</th>
+                      <th className="w-20 px-2 py-1.5 text-right">Lúc</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {hien.length === 0 && <tr><td colSpan={8} className="px-3 py-6 text-center text-mo">Không có công dân nào trong kỳ này.</td></tr>}
+                    {hien.map((c, i) => {
+                      const ls = Object.values(c.ct);
+                      const ng = [...new Set(ls.map((l) => (l.nguoi ?? '—') + (loc === 'cua' && l.dvn !== dv.id ? ` (${tenDv(l.dvn)})` : '')))];
+                      return (
+                        <tr key={c.id} className="border-t border-vien align-top">
+                          <td className="so px-2 py-1.5 text-right text-mo">{i + 1}</td>
+                          <td className="px-2 py-1.5">
+                            <div className="font-semibold">{c.ten}{c.bs && <span className="ml-1 rounded bg-[#F5F3FF] px-1 text-[10px] font-semibold text-[#7C3AED]">ngoài DS</span>}</div>
+                            <div className="text-[11px] text-mo" title={c.dc ?? ''}>{c.ns ?? '—'} · {tenTo(c.to)}</div>
+                            {loc === 'nhap' && c.chu != null && c.chu !== dv.id && <div className="text-[11px] font-semibold text-[#B45309]">thuộc {tenDv(c.chu)}</div>}
+                          </td>
+                          {COT_CT.map((k) => { const l = c.ct[k]; return (
+                            <td key={k} className="px-1 py-1.5 text-center" title={l ? `${l.nguoi ?? ''} · ${gio(l.luc)}${l.sn ? ' · số ' + l.sn : ''}` : ''}>
+                              {l ? <span className="font-bold text-[#15803D]">✓</span> : <span className="text-vien-2">·</span>}
+                              {l?.sn && <div className="text-[10px] leading-tight text-mo">{l.sn}</div>}
+                            </td>); })}
+                          <td className="px-2 py-1.5">{ng.map((t) => <div key={t}>{t}</div>)}</td>
+                          <td className="so px-2 py-1.5 text-right text-mo">{gio(c.luc)}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              <div className="mt-1 text-[11px] text-mo">{soVN(hien.length)} công dân · {soVN(hien.reduce((a, c) => a + Object.keys(c.ct).length, 0))} lượt tích · ✓ = đã tích chỉ tiêu đó</div>
+            </>}
+          </div>
         </>}
       </div>
     </HopThoai>
