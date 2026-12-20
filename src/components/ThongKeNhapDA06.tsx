@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { useDuLieu } from '../lib/useDuLieu';
-import { cx, DangTai, HopLoi } from './ui';
+import { cx, DangTai, HopLoi, HopThoai } from './ui';
 
 type TK = {
   hom_nay: string;
@@ -57,7 +57,6 @@ export function ThongKeNhap({ khoa }: { khoa?: string }) {
   const d = dl.data;
   const cts = d.chi_tieu;
   const ctChi = cts.filter((c) => CT_TINH(c.ma));
-  const SO_COT = ctChi.length + (congKhaiSo(khoa) ? 7 : 8);
   const congKhai = !!khoa;
   const tongLuot = tinh.reduce((a, x) => a + x.tong, 0);
   const coNhap = tinh.filter((x) => x.tong || x.bs).length;
@@ -105,7 +104,7 @@ export function ThongKeNhap({ khoa }: { khoa?: string }) {
             {/* Điện thoại: thẻ */}
             <div className="divide-y divide-vien sm:hidden">
               {xs.map((x) => { const p = pt(x.daTH, x.phaiTH); return (
-                <div key={x.id} className="px-3 py-2.5" onClick={() => !congKhai && setMoRong(moRong === x.id ? null : x.id)}>
+                <div key={x.id} className="px-3 py-2.5" onClick={() => setMoRong(x.id)}>
                   <div className="flex items-baseline gap-2">
                     <b className="min-w-0 flex-1 truncate text-[0.875rem]">{x.ten}</b>
                     <b className="so text-[0.9375rem]" style={{ color: p != null ? mauPt(p) : undefined }}>{p != null ? fp(p) : '—'}</b>
@@ -127,7 +126,7 @@ export function ThongKeNhap({ khoa }: { khoa?: string }) {
                     {x.bs ? <span>Bổ sung <b className="text-den">{soVN(x.bs)}</b></span> : null}
                     {x.cuoi && <span className="ml-auto">{gio(x.cuoi)}</span>}
                   </div>
-                  {moRong === x.id && <ChiTietNguoi x={x} gio={gio} />}
+                  
                 </div>); })}
             </div>
 
@@ -155,7 +154,7 @@ export function ThongKeNhap({ khoa }: { khoa?: string }) {
                 </thead>}
                 <tbody className="[&>tr>td]:px-2 [&>tr>td]:py-1.5 [&>tr>td]:align-middle">
                   {xs.map((x) => { const p = pt(x.daTH, x.phaiTH); return [
-                    <tr key={x.id} onClick={() => !congKhai && setMoRong(moRong === x.id ? null : x.id)} className={cx('border-t border-vien', !congKhai && 'cursor-pointer hover:bg-[#FBF8F4]')}>
+                    <tr key={x.id} onClick={() => setMoRong(x.id)} className="cursor-pointer border-t border-vien hover:bg-[#FBF8F4]" title="Bấm để xem chi tiết">
                       <td className="!px-3 truncate font-semibold" title={x.ten}>{x.ten}</td>
                       <td className="so text-right">{soVN(x.phai)}</td>
                       {ctChi.map((c) => { const q = pct(x.daCt[c.ma] ?? 0, x.phaiCt[c.ma] ?? 0); return (
@@ -166,12 +165,11 @@ export function ThongKeNhap({ khoa }: { khoa?: string }) {
                       <td>{p == null ? <span className="text-[11px] text-mo">—</span> : (
                         <div className="flex items-center gap-1.5"><span className="h-2 flex-1 overflow-hidden rounded-full bg-[#EFE9E2]"><i className="block h-full rounded-full" style={{ width: `${p}%`, background: mauPt(p) }} /></span><b className="so w-[44px] text-right" style={{ color: mauPt(p) }}>{fp(p)}</b>{x.hnTH ? <span className="so w-[30px] text-[11px] font-bold text-[#15803D]">+{x.hnTH}</span> : <span className="w-[30px]" />}</div>)}</td>
                       <td className={cx('so text-right font-bold', x.tong ? 'text-[#15803D]' : 'text-mo')} title={cts.map((c) => `${VT[c.ma] ?? c.ma}: ${x.ct[c.ma] ?? 0}`).join(' · ')}>{soVN(x.tong)}</td>
-                      <td className="so text-right">{x.tong - x.minh ? soVN(x.tong - x.minh) : '—'}</td>
+                      <td className="so text-right">{x.tong - x.minh ? <span className="font-semibold text-[#B45309] underline decoration-dotted underline-offset-2">{soVN(x.tong - x.minh)}</span> : '—'}</td>
                       <td className="so text-right">{x.bs ? soVN(x.bs) : '—'}</td>
                       {!congKhai && <td className="so text-right">{x.soNguoi || '—'}</td>}
                       <td className="so !px-3 whitespace-nowrap text-right text-[11px] text-mo">{x.cuoi ? gio(x.cuoi) : '—'}</td>
                     </tr>,
-                    moRong === x.id && <tr key={x.id + 'm'} className="bg-[#FBF8F4]"><td colSpan={SO_COT} className="!px-4"><ChiTietNguoi x={x} gio={gio} /></td></tr>,
                   ]; })}
                 </tbody>
               </table>
@@ -179,16 +177,95 @@ export function ThongKeNhap({ khoa }: { khoa?: string }) {
           </div>
         );
       })}
+      {moRong != null && (() => { const x = tinh.find((y) => y.id === moRong); return x ? <ChiTietDonVi khoa={khoa} dv={x} dsDv={d.don_vi} cts={cts} ky={ky} homNay={d.hom_nay} nhanKy={nhanKy} nguoi={x.nguoi} dong={() => setMoRong(null)} /> : null; })()}
     </section>
   );
 }
 const ten0 = (m: Map<string, unknown>) => m.size;
-function ChiTietNguoi({ x, gio }: { x: { nguoi: Map<string, { n: number; cuoi: string }> }; gio: (s: string) => string }) {
-  return <div className="py-1 text-[11.5px]">{x.nguoi.size ? <div className="flex flex-wrap gap-x-4 gap-y-1">{[...x.nguoi].sort((a, b) => b[1].n - a[1].n).map(([ten, v]) => <span key={ten}><b>{ten}</b> · {soVN(v.n)} lượt · lần cuối {gio(v.cuoi)}</span>)}</div> : <span className="text-mo">Chưa có người nhập trong khoảng này.</span>}</div>;
-}
-const congKhaiSo = (k?: string) => !!k;
 const pct = (a: number, b: number) => (b ? Math.min(100, (a / b) * 100) : null);
 const fp = (p: number) => p.toFixed(1).replace('.', ',') + '%';
 // Nội dung có chỉ tiêu (không tính Định danh số nhà — chưa giao số phải thực hiện)
 const CT_TINH = (ma: string) => ma !== 'DDSN';
 const mauPt = (t: number) => (t >= 100 ? '#15803D' : t >= 70 ? '#65A30D' : t >= 40 ? '#D97706' : '#DC2626');
+
+// ===== Chi tiết một đơn vị: làm cho đơn vị nào, được đơn vị nào làm giúp, danh sách công dân đã tích & ai tích =====
+type ChiTiet = { so: number; cho_khac: [number, number][]; duoc_giup: [number, number][]; ds: [number, string, number | null, string, string | null, string, string | null, number | null, number | null, string, string | null, string][] | null };
+function ChiTietDonVi({ khoa, dv, dsDv, cts, ky, homNay, nhanKy, nguoi, dong }: { khoa?: string; dv: { id: number; ten: string }; dsDv: { id: number; ten: string; nhom: number }[]; cts: { ma: string; ten: string }[]; ky: string; homNay: string; nhanKy: string; nguoi: Map<string, { n: number; cuoi: string }>; dong: () => void }) {
+  const tu = ky === 'hn' ? homNay : ky === 'hq' ? cong(homNay, -1) : ky === '7' ? cong(homNay, -6) : '2020-01-01';
+  const den = ky === 'hq' ? cong(homNay, -1) : homNay;
+  const dl = useDuLieu(async () => {
+    const { data, error } = await supabase.rpc('ct_tdp_nhap_chi_tiet', { p_dv: dv.id, p_tu: tu, p_den: den, p_khoa: khoa ?? null });
+    if (error) throw error;
+    return data as ChiTiet;
+  }, [dv.id, tu, den, khoa]);
+  const [loc, setLoc] = useState<'nhap' | 'cua'>('nhap');
+  const [tim, setTim] = useState('');
+  const tenDv = (id: number | null) => dsDv.find((x) => x.id === id)?.ten ?? '—';
+  const gio = (iso: string) => new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
+  const ds = dl.data?.ds ?? null;
+  // Gom theo công dân
+  const nhom = useMemo(() => {
+    if (!ds) return [];
+    const m = new Map<number, { id: number; ten: string; ns: number | null; to: string; dc: string | null; chu: number | null; bs: boolean; luot: { ct: string; nguoi: string | null; dvn: number | null; luc: string; sn: string | null }[] }>();
+    ds.forEach(([id, ten, ns, to, dc, ct, ng, dvn, chu, luc, sn, nds]) => {
+      if (loc === 'nhap' ? dvn !== dv.id : chu !== dv.id) return;
+      const c = m.get(id) ?? { id, ten, ns, to, dc, chu, bs: nds === 'bo_sung', luot: [] };
+      c.luot.push({ ct, nguoi: ng, dvn, luc, sn }); m.set(id, c);
+    });
+    const q = tim.trim().toLowerCase();
+    return [...m.values()].filter((c) => !q || c.ten.toLowerCase().includes(q) || c.luot.some((l) => (l.nguoi ?? '').toLowerCase().includes(q)))
+      .sort((a, b) => (b.luot[0]?.luc ?? '').localeCompare(a.luot[0]?.luc ?? ''));
+  }, [ds, loc, dv.id, tim]);
+  const tenTo = (ma: string) => ma.replace(/^tdp0?/, 'TDP ');
+  return (
+    <HopThoai mo dong={dong} tieuDe={dv.ten} rong="max-w-3xl">
+      <div className="flex flex-col gap-3 text-[0.8125rem]">
+        <div className="text-xs text-mo">Kỳ: {nhanKy}{dl.data ? ` · ${soVN(dl.data.so)} lượt liên quan` : ''}</div>
+        {dl.loi && <HopLoi loi={dl.loi} taiLai={dl.taiLai} />}
+        {!dl.data && !dl.loi && <DangTai />}
+        {dl.data && <>
+          <div className="grid gap-2 sm:grid-cols-2">
+            <div className="rounded-lg border border-[#FDE68A] bg-[#FFFBEB] p-2.5">
+              <div className="mb-1 text-xs font-bold text-[#B45309]">Đơn vị này làm cho đơn vị khác</div>
+              {dl.data.cho_khac.length ? dl.data.cho_khac.sort((a, b) => b[1] - a[1]).map(([id, n]) => <div key={String(id)} className="flex justify-between gap-2"><span>{tenDv(id)}</span><b className="so">{soVN(n)} lượt</b></div>) : <div className="text-mo">Không có</div>}
+            </div>
+            <div className="rounded-lg border border-[#BFDBFE] bg-[#EFF6FF] p-2.5">
+              <div className="mb-1 text-xs font-bold text-[#1D4ED8]">Đơn vị khác làm giúp công dân của đơn vị này</div>
+              {dl.data.duoc_giup.length ? dl.data.duoc_giup.sort((a, b) => b[1] - a[1]).map(([id, n]) => <div key={String(id)} className="flex justify-between gap-2"><span>{tenDv(id)}</span><b className="so">{soVN(n)} lượt</b></div>) : <div className="text-mo">Không có</div>}
+            </div>
+          </div>
+          {nguoi.size > 0 && ds && <div className="rounded-lg border border-vien p-2.5"><div className="mb-1 text-xs font-bold">Người nhập của đơn vị</div>
+            <div className="flex flex-wrap gap-x-4 gap-y-1">{[...nguoi].sort((a, b) => b[1].n - a[1].n).map(([t, v]) => <span key={t}><b>{t}</b> · {soVN(v.n)} lượt · {gio(v.cuoi)}</span>)}</div></div>}
+          {ds == null ? (
+            <div className="rounded-lg bg-nen px-3 py-2.5 text-xs text-mo">Danh sách họ tên công dân và người tích chỉ xem được khi đăng nhập hệ thống (Chỉ tiêu Đề án 06 → thẻ Theo dõi nhập liệu → bấm vào đơn vị), để bảo vệ thông tin cá nhân.</div>
+          ) : <>
+            <div className="flex flex-wrap items-center gap-1.5">
+              {([['nhap', 'Công dân do đơn vị này tích'], ['cua', 'Công dân của đơn vị đã được tích']] as const).map(([k, t]) =>
+                <button key={k} onClick={() => setLoc(k)} className={cx('rounded-full border px-3 py-1 text-xs font-semibold', loc === k ? 'border-do bg-do text-white' : 'border-vien-2 bg-white text-mo')}>{t}</button>)}
+              <input value={tim} onChange={(e) => setTim(e.target.value)} placeholder="Tìm tên công dân / người tích" className="ml-auto h-8 min-w-[180px] rounded-md border border-vien-2 px-2 text-xs" />
+            </div>
+            <div className="max-h-[50vh] overflow-auto rounded-lg border border-vien">
+              {nhom.length === 0 && <div className="px-3 py-6 text-center text-mo">Không có công dân nào trong kỳ này.</div>}
+              {nhom.map((c) => (
+                <div key={c.id} className="border-t border-vien px-3 py-2 first:border-t-0">
+                  <div className="flex flex-wrap items-baseline gap-x-2">
+                    <b>{c.ten}</b><span className="text-xs text-mo">{c.ns ?? ''} · {tenTo(c.to)}{c.dc ? ' · ' + c.dc : ''}</span>
+                    {c.bs && <span className="rounded bg-[#F5F3FF] px-1 text-[10px] font-semibold text-[#7C3AED]">bổ sung</span>}
+                    {loc === 'nhap' && c.chu !== dv.id && <span className="rounded bg-[#FFFBEB] px-1 text-[10px] font-semibold text-[#B45309]">thuộc {tenDv(c.chu)}</span>}
+                  </div>
+                  <div className="mt-1 flex flex-wrap gap-1.5">
+                    {c.luot.map((l, i) => (
+                      <span key={i} className="rounded-md bg-[#F0FDF4] px-2 py-0.5 text-[11px]">
+                        <b className="text-[#15803D]">✓ {VT[l.ct] ?? l.ct}{l.sn ? ` (số ${l.sn})` : ''}</b> · {l.nguoi ?? '—'}{loc === 'cua' && l.dvn !== dv.id ? <i className="not-italic text-[#1D4ED8]"> ({tenDv(l.dvn)})</i> : null} · {gio(l.luc)}
+                      </span>))}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="text-[11px] text-mo">{soVN(nhom.length)} công dân · {soVN(nhom.reduce((a, c) => a + c.luot.length, 0))} lượt{cts.length ? '' : ''}</div>
+          </>}
+        </>}
+      </div>
+    </HopThoai>
+  );
+}
