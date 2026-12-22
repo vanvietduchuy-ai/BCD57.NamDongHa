@@ -177,7 +177,7 @@ export function ThongKeNhap({ khoa }: { khoa?: string }) {
           </div>
         );
       })}
-      {moRong != null && (() => { const x = tinh.find((y) => y.id === moRong); return x ? <ChiTietDonVi khoa={khoa} dv={x} dsDv={d.don_vi} cts={cts} ky={ky} homNay={d.hom_nay} nhanKy={nhanKy} nguoi={x.nguoi} dong={() => setMoRong(null)} /> : null; })()}
+      {moRong != null && (() => { const x = tinh.find((y) => y.id === moRong); return x ? <ChiTietDonVi khoa={khoa} dv={x} dsDv={d.don_vi} cts={cts} ky={ky} homNay={d.hom_nay} nhanKy={nhanKy} nguoi={x.nguoi} dong={() => setMoRong(null)} doi={dl.taiLai} /> : null; })()}
     </section>
   );
 }
@@ -192,17 +192,24 @@ const mauPt = (t: number) => (t >= 100 ? '#15803D' : t >= 70 ? '#65A30D' : t >= 
 type Loc = 'nhap' | 'giup' | 'cua' | 'duoc';
 type ChiTiet = { so: number; cho_khac: [number, number][]; duoc_giup: [number, number][]; ds: [number, string, number | null, string, string | null, string, string | null, number | null, number | null, string, string | null, string][] | null };
 const COT_CT = ['ASXH', 'BHYT', 'QTS', 'DDSN'];
-function ChiTietDonVi({ khoa, dv, dsDv, ky, homNay, nhanKy, dong }: { khoa?: string; dv: { id: number; ten: string }; dsDv: { id: number; ten: string; nhom: number }[]; cts: { ma: string; ten: string }[]; ky: string; homNay: string; nhanKy: string; nguoi: Map<string, { n: number; cuoi: string }>; dong: () => void }) {
+function ChiTietDonVi({ khoa, dv, dsDv, ky, homNay, nhanKy, dong, doi }: { doi: () => void; khoa?: string; dv: { id: number; ten: string }; dsDv: { id: number; ten: string; nhom: number }[]; cts: { ma: string; ten: string }[]; ky: string; homNay: string; nhanKy: string; nguoi: Map<string, { n: number; cuoi: string }>; dong: () => void }) {
   const tu = ky === 'hn' ? homNay : ky === 'hq' ? cong(homNay, -1) : ky === '7' ? cong(homNay, -6) : '2020-01-01';
   const den = ky === 'hq' ? cong(homNay, -1) : homNay;
   const dl = useDuLieu(async () => {
     const { data, error } = await supabase.rpc('ct_tdp_nhap_chi_tiet', { p_dv: dv.id, p_tu: tu, p_den: den, p_khoa: khoa ?? null });
     if (error) throw error;
-    return data as ChiTiet;
+    const ct = data as ChiTiet;
+    let sua = false;
+    if (ct.ds) { const q = await supabase.rpc('ct_tdp_co_quyen_sua'); sua = !q.error && q.data === true; }
+    return { ...ct, sua };
   }, [dv.id, tu, den, khoa]);
   const [loc, setLoc] = useState<Loc>('nhap');
   const [nguoiLoc, setNguoiLoc] = useState<string | null>(null);
   const [tim, setTim] = useState('');
+  const coSua = !!dl.data?.sua;
+  const [suaLuot, setSuaLuot] = useState<{ dan: number; ct: string } | null>(null);
+  const [suaNguoi, setSuaNguoi] = useState<string | null>(null);
+  const daDoi = async () => { await dl.taiLai(); doi(); };
   const tenDv = (id: number | null) => dsDv.find((x) => x.id === id)?.ten ?? '—';
   const gio = (iso: string) => new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
   const ds = dl.data?.ds ?? null;
@@ -292,6 +299,7 @@ function ChiTietDonVi({ khoa, dv, dsDv, ky, homNay, nhanKy, dong }: { khoa?: str
                       <th className="w-16 px-1 py-1.5 text-right">Tổng lượt</th>
                       <th className="w-16 px-1 py-1.5 text-right">Làm giúp</th>
                       <th className="w-28 px-2 py-1.5 text-right">Thời gian</th>
+                      {coSua && <th className="w-12 px-1 py-1.5" />}
                     </tr>
                   </thead>
                   <tbody>
@@ -303,11 +311,13 @@ function ChiTietDonVi({ khoa, dv, dsDv, ky, homNay, nhanKy, dong }: { khoa?: str
                         <td className="so px-1 py-1.5 text-right font-bold">{soVN(x.luot)}</td>
                         <td className="so px-1 py-1.5 text-right">{x.giup ? <b className="text-[#B45309]">{soVN(x.giup)}</b> : <span className="text-vien-2">—</span>}</td>
                         <td className="so px-2 py-1.5 text-right text-[11px] text-mo">{gio(x.dau) === gio(x.cuoi) ? gio(x.cuoi) : `${gio(x.dau).split(' ')[0]}–${gio(x.cuoi)}`}</td>
+                        {coSua && <td className="px-1 py-1.5 text-center"><button onClick={(e) => { e.stopPropagation(); setSuaNguoi(suaNguoi === t ? null : t); }} className="rounded border border-vien-2 bg-white px-1.5 py-0.5 text-[11px] font-semibold text-do hover:bg-[#FEF2F2]">Sửa</button></td>}
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </div>
+              {coSua && suaNguoi != null && <SuaNguoi dv={dv} nguoi={suaNguoi} so={tkNguoi.find(([t]) => t === suaNguoi)?.[1].luot ?? 0} tu={tu} den={den} nhanKy={nhanKy} dsDv={dsDv} dong={() => setSuaNguoi(null)} xong={async () => { setSuaNguoi(null); setNguoiLoc(null); await daDoi(); }} />}
               <div className="mt-1 text-[11px] text-mo">Bấm vào tên người nhập để xem danh sách công dân người đó đã tích. "Làm giúp" = số lượt tích cho công dân của đơn vị khác.</div>
             </div>
           )}
@@ -340,7 +350,7 @@ function ChiTietDonVi({ khoa, dv, dsDv, ky, homNay, nhanKy, dong }: { khoa?: str
                     {hien.map((c, i) => {
                       const ls = Object.values(c.ct);
                       const ng = [...new Set(ls.map((l) => (l.nguoi ?? '—') + (l.dvn !== dv.id ? ` (${tenDv(l.dvn)})` : '')))];
-                      return (
+                      return [
                         <tr key={c.id} className="border-t border-vien align-top">
                           <td className="so px-2 py-1.5 text-right text-mo">{i + 1}</td>
                           <td className="px-2 py-1.5">
@@ -349,23 +359,104 @@ function ChiTietDonVi({ khoa, dv, dsDv, ky, homNay, nhanKy, dong }: { khoa?: str
                             {c.chu != null && c.chu !== dv.id && <div className="text-[11px] font-semibold text-[#B45309]">thuộc {tenDv(c.chu)}</div>}
                           </td>
                           {COT_CT.map((k) => { const l = c.ct[k]; return (
-                            <td key={k} className="px-1 py-1.5 text-center" title={l ? `${l.nguoi ?? ''} · ${gio(l.luc)}${l.sn ? ' · số ' + l.sn : ''}` : ''}>
+                            <td key={k} onClick={() => coSua && l && setSuaLuot(suaLuot?.dan === c.id && suaLuot.ct === k ? null : { dan: c.id, ct: k })} className={cx('px-1 py-1.5 text-center', coSua && l && 'cursor-pointer hover:bg-[#FEF2F2]', suaLuot?.dan === c.id && suaLuot.ct === k && 'bg-[#FEF2F2] ring-1 ring-inset ring-do')} title={l ? `${l.nguoi ?? ''} · ${gio(l.luc)}${l.sn ? ' · số ' + l.sn : ''}${coSua ? ' — bấm để sửa / xoá' : ''}` : ''}>
                               {l ? <span className="font-bold text-[#15803D]">✓</span> : <span className="text-vien-2">·</span>}
                               {l?.sn && <div className="text-[10px] leading-tight text-mo">{l.sn}</div>}
                             </td>); })}
                           <td className="px-2 py-1.5">{ng.map((t) => <div key={t}>{t}</div>)}</td>
                           <td className="so px-2 py-1.5 text-right text-mo">{gio(c.luc)}</td>
-                        </tr>
-                      );
+                        </tr>,
+                        suaLuot?.dan === c.id && c.ct[suaLuot.ct] ? <tr key={c.id + 's'} className="bg-[#FEF2F2]"><td colSpan={8} className="px-3 py-2">
+                          <SuaLuot ten={c.ten} ct={suaLuot.ct} l={c.ct[suaLuot.ct]} dsDv={dsDv} dong={() => setSuaLuot(null)} xong={async () => { setSuaLuot(null); await daDoi(); }} dan={c.id} />
+                        </td></tr> : null,
+                      ];
                     })}
                   </tbody>
                 </table>
               </div>
-              <div className="mt-1 text-[11px] text-mo">{soVN(hien.length)} công dân · {soVN(hien.reduce((a, c) => a + Object.keys(c.ct).length, 0))} lượt tích · ✓ = đã tích chỉ tiêu đó</div>
+              <div className="mt-1 text-[11px] text-mo">{soVN(hien.length)} công dân · {soVN(hien.reduce((a, c) => a + Object.keys(c.ct).length, 0))} lượt tích · ✓ = đã tích chỉ tiêu đó{coSua ? ' · Bấm vào dấu ✓ để sửa người nhập / đơn vị / số nhà hoặc xoá lượt tích' : ''}</div>
             </>}
           </div>
         </>}
       </div>
     </HopThoai>
+  );
+}
+
+// ===== Sửa lượt tích (chỉ Cơ quan Thường trực) =====
+const oNhap = 'h-8 rounded-md border border-vien-2 bg-white px-2 text-xs';
+function ChonDv({ dsDv, v, doi }: { dsDv: { id: number; ten: string; nhom: number }[]; v: number | ''; doi: (v: number | '') => void }) {
+  return (
+    <select value={v} onChange={(e) => doi(e.target.value ? Number(e.target.value) : '')} className={cx(oNhap, 'max-w-full')}>
+      <option value="">— Chọn đơn vị —</option>
+      {[1, 2, 3, 4].map((k) => <optgroup key={k} label={KHOI[k][0]}>{dsDv.filter((d) => d.nhom === k).map((d) => <option key={d.id} value={d.id}>{d.ten}</option>)}</optgroup>)}
+    </select>
+  );
+}
+function NutXoa({ nhan, chay }: { nhan: string; chay: () => void }) {
+  const [hoi, setHoi] = useState(false);
+  return hoi
+    ? <span className="inline-flex items-center gap-1"><button onClick={chay} className="rounded-md bg-nguy px-2.5 py-1 text-xs font-bold text-white">Chắc chắn xoá</button><button onClick={() => setHoi(false)} className="px-1.5 py-1 text-xs text-mo">Huỷ</button></span>
+    : <button onClick={() => setHoi(true)} className="rounded-md border border-nguy bg-white px-2.5 py-1 text-xs font-semibold text-nguy">{nhan}</button>;
+}
+function SuaLuot({ dan, ten, ct, l, dsDv, dong, xong }: { dan: number; ten: string; ct: string; l: { nguoi: string | null; dvn: number | null; sn: string | null }; dsDv: { id: number; ten: string; nhom: number }[]; dong: () => void; xong: () => void }) {
+  const [nguoi, setNguoi] = useState(l.nguoi ?? '');
+  const [dvn, setDvn] = useState<number | ''>(l.dvn ?? '');
+  const [sn, setSn] = useState(l.sn ?? '');
+  const [loi, setLoi] = useState(''); const [dang, setDang] = useState(false);
+  const goi = async (xoa: boolean) => {
+    setDang(true); setLoi('');
+    const { error } = await supabase.rpc('ct_tdp_dau_sua', { p_dan: dan, p_ct: ct, p_xoa: xoa, p_nguoi: nguoi, p_dv: dvn === '' ? null : dvn, p_so_nha: ct === 'DDSN' ? sn : null });
+    setDang(false); if (error) setLoi(error.message); else xong();
+  };
+  return (
+    <div className="flex flex-col gap-2 text-xs">
+      <div><b>Sửa lượt tích {VT[ct] ?? ct}</b> của công dân <b>{ten}</b></div>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="flex items-center gap-1">Người nhập <input value={nguoi} onChange={(e) => setNguoi(e.target.value)} className={cx(oNhap, 'w-48')} /></label>
+        <label className="flex items-center gap-1">Đơn vị nhập <ChonDv dsDv={dsDv} v={dvn} doi={setDvn} /></label>
+        {ct === 'DDSN' && <label className="flex items-center gap-1">Số nhà <input value={sn} onChange={(e) => setSn(e.target.value)} className={cx(oNhap, 'w-40')} /></label>}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <button disabled={dang} onClick={() => goi(false)} className="rounded-md bg-do px-3 py-1 text-xs font-bold text-white disabled:opacity-50">Lưu</button>
+        <NutXoa nhan="Xoá lượt tích này" chay={() => goi(true)} />
+        <button onClick={dong} className="px-2 py-1 text-xs text-mo">Đóng</button>
+        {loi && <span className="text-nguy">{loi}</span>}
+      </div>
+    </div>
+  );
+}
+function SuaNguoi({ dv, nguoi, so, tu, den, nhanKy, dsDv, dong, xong }: { dv: { id: number; ten: string }; nguoi: string; so: number; tu: string; den: string; nhanKy: string; dsDv: { id: number; ten: string; nhom: number }[]; dong: () => void; xong: () => void }) {
+  const [ten, setTen] = useState(nguoi === '—' ? '' : nguoi);
+  const [dvMoi, setDvMoi] = useState<number | ''>('');
+  const [loi, setLoi] = useState(''); const [tb, setTb] = useState(''); const [dang, setDang] = useState(false);
+  const goi = async (hd: 'doi_ten' | 'chuyen_dv' | 'xoa') => {
+    setDang(true); setLoi(''); setTb('');
+    const { data, error } = await supabase.rpc('ct_tdp_nguoi_sua', { p_dv: dv.id, p_nguoi: nguoi === '—' ? null : nguoi, p_tu: tu, p_den: den, p_hanh_dong: hd, p_ten_moi: hd === 'doi_ten' ? ten : null, p_dv_moi: hd === 'chuyen_dv' ? dvMoi || null : null });
+    setDang(false);
+    if (error) { setLoi(error.message); return; }
+    setTb(`Đã cập nhật ${soVN((data as { so: number }).so)} lượt.`); setTimeout(xong, 700);
+  };
+  return (
+    <div className="mt-2 flex flex-col gap-2 rounded-lg border border-do/40 bg-[#FEF2F2] p-3 text-xs">
+      <div><b>Sửa toàn bộ {soVN(so)} lượt của {nguoi}</b> ({dv.ten}) trong kỳ <b>{nhanKy}</b>. Muốn sửa cả các ngày trước, chọn kỳ "Tất cả".</div>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="w-28 text-mo">Đổi tên thành</span>
+        <input value={ten} onChange={(e) => setTen(e.target.value)} className={cx(oNhap, 'w-56')} placeholder="Họ tên đúng" />
+        <button disabled={dang || !ten.trim() || ten.trim() === nguoi} onClick={() => goi('doi_ten')} className="rounded-md bg-do px-3 py-1 font-bold text-white disabled:opacity-40">Đổi tên</button>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="w-28 text-mo">Chọn nhầm đơn vị?</span>
+        <ChonDv dsDv={dsDv.filter((d) => d.id !== dv.id)} v={dvMoi} doi={setDvMoi} />
+        <button disabled={dang || dvMoi === ''} onClick={() => goi('chuyen_dv')} className="rounded-md bg-do px-3 py-1 font-bold text-white disabled:opacity-40">Chuyển sang đơn vị này</button>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="w-28 text-mo">Nhập sai hết?</span>
+        <NutXoa nhan={`Xoá ${soVN(so)} lượt của người này`} chay={() => goi('xoa')} />
+        <button onClick={dong} className="ml-auto px-2 py-1 text-mo">Đóng</button>
+      </div>
+      {loi && <div className="text-nguy">{loi}</div>}
+      {tb && <div className="font-semibold text-[#15803D]">{tb}</div>}
+    </div>
   );
 }
