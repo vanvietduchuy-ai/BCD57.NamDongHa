@@ -354,7 +354,7 @@ function ChiTietDonVi({ khoa, dv, dsDv, ky, homNay, nhanKy, dong, doi }: { doi: 
                         <tr key={c.id} className="border-t border-vien align-top">
                           <td className="so px-2 py-1.5 text-right text-mo">{i + 1}</td>
                           <td className="px-2 py-1.5">
-                            <div className="font-semibold">{c.ten}{c.bs && <span className="ml-1 rounded bg-[#F5F3FF] px-1 text-[10px] font-semibold text-[#7C3AED]">ngoài DS</span>}</div>
+                            <div onClick={() => coSua && setSuaLuot(suaLuot?.dan === c.id && suaLuot.ct === '__cd' ? null : { dan: c.id, ct: '__cd' })} className={cx('font-semibold', coSua && 'cursor-pointer text-do underline decoration-dotted underline-offset-2')} title={coSua ? 'Bấm để sửa họ tên, năm sinh, địa chỉ' : undefined}>{c.ten}{c.bs && <span className="ml-1 rounded bg-[#F5F3FF] px-1 text-[10px] font-semibold text-[#7C3AED]">ngoài DS</span>}</div>
                             <div className="text-[11px] text-mo" title={c.dc ?? ''}>{c.ns ?? '—'} · {tenTo(c.to)}</div>
                             {c.chu != null && c.chu !== dv.id && <div className="text-[11px] font-semibold text-[#B45309]">thuộc {tenDv(c.chu)}</div>}
                           </td>
@@ -366,7 +366,9 @@ function ChiTietDonVi({ khoa, dv, dsDv, ky, homNay, nhanKy, dong, doi }: { doi: 
                           <td className="px-2 py-1.5">{ng.map((t) => <div key={t}>{t}</div>)}</td>
                           <td className="so px-2 py-1.5 text-right text-mo">{gio(c.luc)}</td>
                         </tr>,
-                        suaLuot?.dan === c.id && c.ct[suaLuot.ct] ? <tr key={c.id + 's'} className="bg-[#FEF2F2]"><td colSpan={8} className="px-3 py-2">
+                        suaLuot?.dan === c.id && suaLuot.ct === '__cd' ? <tr key={c.id + 'c'} className="bg-[#FEF2F2]"><td colSpan={8} className="px-3 py-2">
+                          <SuaCongDan c={c} dong={() => setSuaLuot(null)} xong={async () => { setSuaLuot(null); await daDoi(); }} />
+                        </td></tr> : suaLuot?.dan === c.id && c.ct[suaLuot.ct] ? <tr key={c.id + 's'} className="bg-[#FEF2F2]"><td colSpan={8} className="px-3 py-2">
                           <SuaLuot ten={c.ten} ct={suaLuot.ct} l={c.ct[suaLuot.ct]} dsDv={dsDv} dong={() => setSuaLuot(null)} xong={async () => { setSuaLuot(null); await daDoi(); }} dan={c.id} />
                         </td></tr> : null,
                       ];
@@ -374,7 +376,7 @@ function ChiTietDonVi({ khoa, dv, dsDv, ky, homNay, nhanKy, dong, doi }: { doi: 
                   </tbody>
                 </table>
               </div>
-              <div className="mt-1 text-[11px] text-mo">{soVN(hien.length)} công dân · {soVN(hien.reduce((a, c) => a + Object.keys(c.ct).length, 0))} lượt tích · ✓ = đã tích chỉ tiêu đó{coSua ? ' · Bấm vào dấu ✓ để sửa người nhập / đơn vị / số nhà hoặc xoá lượt tích' : ''}</div>
+              <div className="mt-1 text-[11px] text-mo">{soVN(hien.length)} công dân · {soVN(hien.reduce((a, c) => a + Object.keys(c.ct).length, 0))} lượt tích · ✓ = đã tích chỉ tiêu đó{coSua ? ' · Bấm tên công dân để sửa họ tên, năm sinh, địa chỉ · Bấm vào dấu ✓ để sửa người nhập / đơn vị / số nhà hoặc xoá lượt tích' : ''}</div>
             </>}
           </div>
         </>}
@@ -457,6 +459,33 @@ function SuaNguoi({ dv, nguoi, so, tu, den, nhanKy, dsDv, dong, xong }: { dv: { 
       </div>
       {loi && <div className="text-nguy">{loi}</div>}
       {tb && <div className="font-semibold text-[#15803D]">{tb}</div>}
+    </div>
+  );
+}
+
+function SuaCongDan({ c, dong, xong }: { c: { id: number; ten: string; ns: number | null; dc: string | null }; dong: () => void; xong: () => void }) {
+  const [ten, setTen] = useState(c.ten);
+  const [ns, setNs] = useState(c.ns ? String(c.ns) : '');
+  const [dc, setDc] = useState(c.dc ?? '');
+  const [loi, setLoi] = useState(''); const [dang, setDang] = useState(false);
+  const luu = async () => {
+    setDang(true); setLoi('');
+    const { error } = await supabase.rpc('ct_tdp_dan_sua_ttin', { p_dan: c.id, p_ho_ten: ten, p_nam_sinh: ns.trim() ? Number(ns) : null, p_dia_chi: dc });
+    setDang(false); if (error) setLoi(error.message); else xong();
+  };
+  return (
+    <div className="flex flex-col gap-2 text-xs">
+      <div><b>Sửa thông tin công dân</b> — áp dụng cho mọi chỉ tiêu và mọi đơn vị</div>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="flex items-center gap-1">Họ tên <input value={ten} onChange={(e) => setTen(e.target.value)} className={cx(oNhap, 'w-52')} /></label>
+        <label className="flex items-center gap-1">Năm sinh <input value={ns} onChange={(e) => setNs(e.target.value.replace(/\D/g, '').slice(0, 4))} inputMode="numeric" className={cx(oNhap, 'w-16')} /></label>
+        <label className="flex min-w-[220px] flex-1 items-center gap-1">Địa chỉ <input value={dc} onChange={(e) => setDc(e.target.value)} className={cx(oNhap, 'flex-1')} /></label>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <button disabled={dang || !ten.trim()} onClick={luu} className="rounded-md bg-do px-3 py-1 text-xs font-bold text-white disabled:opacity-50">Lưu</button>
+        <button onClick={dong} className="px-2 py-1 text-xs text-mo">Đóng</button>
+        {loi && <span className="text-nguy">{loi}</span>}
+      </div>
     </div>
   );
 }
