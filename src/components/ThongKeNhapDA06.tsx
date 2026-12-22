@@ -65,7 +65,6 @@ export function ThongKeNhap({ khoa }: { khoa?: string }) {
   const soNd = cts.filter((c) => CT_TINH(c.ma)).length || 1;
   const pt = (da: number, phai: number) => (phai ? Math.min(100, (da / phai) * 100) : null);
   void soNd;
-  const khoiDau = [1, 2, 3, 4].find((k) => tinh.some((x) => x.nhom === k));
   const nhanKy = { hn: `hôm nay ${nd(d.hom_nay)}`, hq: `hôm qua ${nd(cong(d.hom_nay, -1))}`, '7': '7 ngày gần nhất', tat: 'từ khi bắt đầu' }[ky];
   const gio = (iso: string) => new Date(iso).toLocaleString('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
 
@@ -139,7 +138,7 @@ export function ThongKeNhap({ khoa }: { khoa?: string }) {
                   <col className="w-[150px]" /><col className="w-[60px]" /><col className="w-[64px]" /><col className="w-[56px]" />
                   {!congKhai && <col className="w-[56px]" />}<col className="w-[88px]" />
                 </colgroup>
-                {k === khoiDau && <thead className="bg-white text-[0.6875rem] leading-tight text-mo">
+                <thead className="bg-white text-[0.6875rem] leading-tight text-mo">
                   <tr className="[&>th]:px-2 [&>th]:py-1.5 [&>th]:font-semibold">
                     <th className="!px-3 text-left">Đơn vị</th>
                     <th className="text-right" title="Số công dân trong danh sách đơn vị chịu trách nhiệm">Giao</th>
@@ -151,7 +150,7 @@ export function ThongKeNhap({ khoa }: { khoa?: string }) {
                     {!congKhai && <th className="text-right">Người nhập</th>}
                     <th className="!px-3 text-right">Nhập cuối</th>
                   </tr>
-                </thead>}
+                </thead>
                 <tbody className="[&>tr>td]:px-2 [&>tr>td]:py-1.5 [&>tr>td]:align-middle">
                   {xs.map((x) => { const p = pt(x.daTH, x.phaiTH); return [
                     <tr key={x.id} onClick={() => setMoRong(x.id)} className="cursor-pointer border-t border-vien hover:bg-[#FBF8F4]" title="Bấm để xem chi tiết">

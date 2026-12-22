@@ -81,14 +81,12 @@ export function KetQuaDonVi({ dsCt, coQuyen }: { dsCt: Ct[]; coQuyen?: boolean }
 
       <div className="overflow-x-auto">
         <table className="w-full min-w-[920px] text-[0.8125rem]">
-          <thead className="bg-nen-2 text-[0.6875rem] text-mo">
-            <tr><th className="px-3 py-2 text-left">Đơn vị</th><th className="px-2 py-2 text-right">Phải TH</th>
-              {cts.map((c) => <th key={c.ma} className="px-2 py-2 text-right">{VIET_TAT[c.ma] ?? c.ma} đã / tỷ lệ</th>)}
-              <th className="px-2 py-2 text-right">Hôm nay</th><th className="px-2 py-2 text-right">Hỗ trợ ĐV khác</th><th className="px-3 py-2 text-left">Đánh giá</th></tr>
-          </thead>
           <tbody>
             {[1, 2, 3, 4].map((n) => [
               <tr key={'h' + n} className="border-t-2 border-vien bg-[#FBF6EF]"><td colSpan={cts.length + 5} className="px-3 py-1.5 text-xs font-bold" style={{ color: NHOM[n][2] }}>{NHOM[n][0]} · {NHOM[n][1]}</td></tr>,
+              <tr key={'c' + n} className="bg-nen-2 text-[0.6875rem] text-mo"><th className="px-3 py-1.5 text-left font-semibold">Đơn vị</th><th className="px-2 py-1.5 text-right font-semibold">Phải TH</th>
+                {cts.map((c) => <th key={c.ma} className="px-2 py-1.5 text-right font-semibold">{VIET_TAT[c.ma] ?? c.ma} đã / tỷ lệ</th>)}
+                <th className="px-2 py-1.5 text-right font-semibold">Hôm nay</th><th className="px-2 py-1.5 text-right font-semibold">Hỗ trợ ĐV khác</th><th className="px-3 py-1.5 text-left font-semibold">Đánh giá</th></tr>,
               ...dvs.filter((x) => x.nhom === n).map((x) => {
                 const t = tlDv(x); const hn = cts.reduce((a, c) => a + (kq(x.id, c.ma)?.hom_nay ?? 0), 0);
                 const ht = d.ho_tro.find((h) => h.dv === x.id); const nguoi = d.nguoi_nhap.filter((p) => p.dv === x.id).sort((a, b) => b.so - a.so);
