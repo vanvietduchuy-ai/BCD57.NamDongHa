@@ -1,5 +1,5 @@
 // Thống kê theo đơn vị nhập: mỗi đơn vị đã tích bao nhiêu lượt (theo chỉ tiêu, cho đơn vị mình / đơn vị khác), bổ sung ngoài danh sách, người nhập.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { supabase } from '../lib/supabase';
 import { useDuLieu } from '../lib/useDuLieu';
 import { cx, DangTai, HopLoi, HopThoai } from './ui';
@@ -462,7 +462,7 @@ function SuaNguoi({ dv, nguoi, so, tu, den, nhanKy, dsDv, dong, xong }: { dv: { 
   );
 }
 
-function SuaCongDan({ c, dong, xong }: { c: { id: number; ten: string; ns: number | null; dc: string | null }; dong: () => void; xong: () => void }) {
+export function SuaCongDan({ c, dong, xong }: { c: { id: number; ten: string; ns: number | null; dc: string | null }; dong: () => void; xong: () => void }) {
   const [ten, setTen] = useState(c.ten);
   const [ns, setNs] = useState(c.ns ? String(c.ns) : '');
   const [dc, setDc] = useState(c.dc ?? '');
@@ -486,5 +486,78 @@ function SuaCongDan({ c, dong, xong }: { c: { id: number; ten: string; ns: numbe
         {loi && <span className="text-nguy">{loi}</span>}
       </div>
     </div>
+  );
+}
+
+// ===== Tra cứu & sửa thông tin công dân (kể cả chưa được tích) — trang nội bộ =====
+type TraCuu = { so: number; dan: [number, string, number | null, string, string | null, number | null, string, string[]][] };
+export function TraCuuCongDan({ dsTo }: { dsTo: { ma: string; ten: string }[] }) {
+  const [q, setQ] = useState('');
+  const [dv, setDv] = useState<number | ''>('');
+  const [to, setTo] = useState('');
+  const [kq, setKq] = useState<TraCuu | null>(null);
+  const [loi, setLoi] = useState(''); const [dang, setDang] = useState(false);
+  const [sua, setSua] = useState<number | null>(null);
+  const nen = useDuLieu(async () => {
+    const [a, b] = await Promise.all([supabase.rpc('ct_tdp_thong_ke_nhap', { p_khoa: null }), supabase.rpc('ct_tdp_co_quyen_sua')]);
+    if (a.error) throw a.error;
+    return { dsDv: (a.data as TK).don_vi, coSua: !b.error && b.data === true };
+  }, []);
+  const tim = async () => {
+    if (q.trim().length < 2 && dv === '' && !to) { setKq(null); return; }
+    setDang(true); setLoi('');
+    const { data, error } = await supabase.rpc('ct_tdp_dan_tra_cuu', { p_q: q.trim(), p_dv: dv === '' ? null : dv, p_to: to || null });
+    setDang(false);
+    if (error) setLoi(error.message); else setKq(data as TraCuu);
+  };
+  useEffect(() => { const t = setTimeout(tim, 400); return () => clearTimeout(t); }, [q, dv, to]); // eslint-disable-line react-hooks/exhaustive-deps
+  const dsDv = nen.data?.dsDv ?? [];
+  const coSua = !!nen.data?.coSua;
+  const tenDv = (id: number | null) => dsDv.find((x) => x.id === id)?.ten ?? '—';
+  const tenTo = (ma: string) => (dsTo.find((t) => t.ma === ma)?.ten ?? ma).replace(/^Tổ dân phố /, 'TDP ');
+  return (
+    <section className="overflow-hidden rounded-xl border border-vien bg-white">
+      <div className="px-4 py-3">
+        <div className="text-[0.9375rem] font-semibold">Tra cứu &amp; sửa thông tin công dân</div>
+        <div className="text-xs text-mo">Tìm cả người chưa được tích. Gõ không dấu, không cần đúng thứ tự (vd: "hoa nguyen 1985", "le duan 266"). {coSua ? 'Bấm "Sửa" để sửa họ tên, năm sinh, địa chỉ khi danh sách ghi sai.' : ''}</div>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Họ tên / năm sinh / địa chỉ…" className={cx(oNhap, 'h-9 min-w-[220px] flex-1 text-[0.8125rem]')} />
+          <ChonDv dsDv={dsDv} v={dv} doi={setDv} />
+          <select value={to} onChange={(e) => setTo(e.target.value)} className={oNhap}>
+            <option value="">— Tất cả tổ —</option>
+            {dsTo.map((t) => <option key={t.ma} value={t.ma}>{t.ten.replace(/^Tổ dân phố /, 'TDP ')}</option>)}
+          </select>
+        </div>
+        {loi && <div className="mt-1 text-xs text-nguy">{loi}</div>}
+      </div>
+      {dang && !kq && <div className="px-4 pb-3 text-xs text-mo">Đang tìm…</div>}
+      {kq && (
+        <div className="border-t border-vien">
+          <div className="px-4 py-1.5 text-[11px] text-mo">Tìm thấy <b className="text-den">{soVN(kq.so)}</b> công dân{kq.so > kq.dan.length ? ` — hiện ${kq.dan.length} người đầu, gõ thêm để thu hẹp` : ''}</div>
+          <div className="max-h-[60vh] overflow-auto">
+            <table className="w-full min-w-[720px] border-collapse text-[12px]">
+              <thead className="sticky top-0 z-10 bg-nen text-[11px] text-mo"><tr>
+                <th className="px-3 py-1.5 text-left">Họ tên</th><th className="w-16 px-2 py-1.5 text-right">Năm sinh</th><th className="px-2 py-1.5 text-left">Tổ · Địa chỉ</th>
+                <th className="px-2 py-1.5 text-left">Đơn vị phụ trách</th><th className="px-2 py-1.5 text-left">Đã tích</th>{coSua && <th className="w-14" />}
+              </tr></thead>
+              <tbody>
+                {kq.dan.length === 0 && <tr><td colSpan={6} className="px-3 py-6 text-center text-mo">Không tìm thấy. Thử gõ ít chữ hơn (vd: chỉ tên + năm sinh).</td></tr>}
+                {kq.dan.map(([id, ten, ns, t, dc, dvi, nds, cts]) => [
+                  <tr key={id} className="border-t border-vien align-top">
+                    <td className="px-3 py-1.5 font-semibold">{ten}{nds === 'bo_sung' && <span className="ml-1 rounded bg-[#F5F3FF] px-1 text-[10px] font-semibold text-[#7C3AED]">ngoài DS</span>}</td>
+                    <td className="so px-2 py-1.5 text-right">{ns ?? '—'}</td>
+                    <td className="px-2 py-1.5"><span className="font-medium">{tenTo(t)}</span>{dc ? <span className="text-mo"> · {dc}</span> : null}</td>
+                    <td className="px-2 py-1.5">{tenDv(dvi)}</td>
+                    <td className="px-2 py-1.5">{cts.length ? cts.map((c) => <span key={c} className="mr-1 inline-block rounded bg-[#F0FDF4] px-1.5 text-[10.5px] font-semibold text-[#15803D]">✓ {VT[c] ?? c}</span>) : <span className="text-mo">chưa</span>}</td>
+                    {coSua && <td className="px-1 py-1.5 text-center"><button onClick={() => setSua(sua === id ? null : id)} className="rounded border border-vien-2 bg-white px-1.5 py-0.5 text-[11px] font-semibold text-do hover:bg-[#FEF2F2]">Sửa</button></td>}
+                  </tr>,
+                  sua === id ? <tr key={id + 's'} className="bg-[#FEF2F2]"><td colSpan={6} className="px-3 py-2"><SuaCongDan c={{ id, ten, ns, dc }} dong={() => setSua(null)} xong={async () => { setSua(null); await tim(); }} /></td></tr> : null,
+                ])}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+    </section>
   );
 }

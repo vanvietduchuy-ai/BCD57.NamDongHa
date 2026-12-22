@@ -129,7 +129,7 @@ function ManNhap({ khoa, m, dv, nguoi, doi }: { khoa: string; m: Mo; dv: Dv; ngu
   const toiNhapHomNay = useMemo(() => { let n = 0; dau.forEach((d) => { if (d.nguon === 'to' && d.ngay === homNay && d.dv === dv.id && d.nguoi === nguoi) n++; }); return n; }, [dau, homNay, dv.id, nguoi]);
   const q = boDau(tim);
   const loc1 = useMemo(() => dan.filter(([id, ten, ns, dc]) => {
-    if (q && tab === 'ds' && !(boDau(ten).includes(q) || String(ns ?? '').includes(q) || boDau(dc ?? '').includes(q))) return false;
+    if (q && tab === 'ds') { const h = boDau(`${ten} ${ns ?? ''} ${dc ?? ''}`); if (!q.split(/\s+/).every((w) => !w || h.includes(w))) return false; }
     if (loc === 'chua') return cts.some((c) => !dau.has(`${id}|${c.ma}`));
     if (loc === 'hn') return cts.some((c) => { const d = dau.get(`${id}|${c.ma}`); return d?.nguon === 'to' && d.ngay === homNay; });
     if (loc.startsWith('ct:')) return !dau.has(`${id}|${loc.slice(3)}`);
