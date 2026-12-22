@@ -30,6 +30,17 @@ returns text[] language sql immutable as $$
 $$;
 create extension if not exists pg_trgm with schema extensions;
 create index if not exists ct_tdp_dan_tim_trgm on public.ct_tdp_dan using gin (tim extensions.gin_trgm_ops);
+-- Xếp hạng: khớp nguyên từ trong họ tên lên trước, rồi khớp trong họ tên, rồi địa chỉ
+create or replace function public.ct_tdp_hang_tim(ho_ten text, q text)
+returns int language sql immutable as $$
+  with w as (select w from unnest(string_to_array(public.ct_tdp_bo_dau(trim(coalesce(q, ''))), ' ')) w where w <> ''),
+       t as (select ' ' || public.ct_tdp_bo_dau(ho_ten) || ' ' h)
+  select case when (select h from t) = ' ' || public.ct_tdp_bo_dau(trim(q)) || ' ' then 0
+              when not exists (select 1 from w, t where position(' ' || w || ' ' in h) = 0 and w !~ '^[0-9]+$') then 1
+              when not exists (select 1 from w, t where position(w in h) = 0 and w !~ '^[0-9]+$') then 2
+              else 3 end;
+$$;
+
 create or replace function public.ct_tdp_nhap_tim(p_khoa text, p_q text, p_to text default null)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare k text := public.ct_tdp_khoa(p_khoa); q text := trim(coalesce(p_q, '')); qb text := public.ct_tdp_bo_dau(trim(coalesce(p_q, ''))); m text[] := public.ct_tdp_mau_tim(p_q);
@@ -38,7 +49,7 @@ begin
   return (with kq as (
       select x.* from public.ct_tdp_dan x
       where x.hoat_dong and (p_to is null or x.to_dan_pho = p_to) and x.tim like all (m)
-      order by (lower(x.ho_ten) = lower(q)) desc, (public.ct_tdp_bo_dau(x.ho_ten) = qb) desc, (public.ct_tdp_bo_dau(x.ho_ten) like qb || '%') desc, x.ho_ten limit 40)
+      order by public.ct_tdp_hang_tim(x.ho_ten, q), x.ho_ten limit 40)
     select jsonb_build_object(
       'dan', coalesce((select jsonb_agg(jsonb_build_array(kq.id, kq.ho_ten, kq.nam_sinh, kq.dia_chi, kq.so_nha, kq.to_dan_pho, kq.nguon_ds, kq.don_vi_id)) from kq), '[]'::jsonb),
       'dau', coalesce((select jsonb_agg(jsonb_build_array(d.dan_id, d.chi_tieu, d.nguon, d.ngay, d.nguoi, d.so_nha, d.luc, d.don_vi_nhap)) from public.ct_tdp_dan_dau d join kq on kq.id = d.dan_id), '[]'::jsonb)));
@@ -55,10 +66,10 @@ begin
       select x.* from public.ct_tdp_dan x
       where x.hoat_dong and (p_to is null or x.to_dan_pho = p_to) and (p_dv is null or x.don_vi_id = p_dv)
         and (length(q) < 2 or x.tim like all (m))),
-    top as (select * from kq order by public.ct_tdp_bo_dau(ho_ten), nam_sinh limit 200)
+    top as (select *, public.ct_tdp_hang_tim(ho_ten, q) hang from kq order by hang, public.ct_tdp_bo_dau(ho_ten), nam_sinh limit 200)
     select jsonb_build_object('so', (select count(*) from kq),
       'dan', coalesce((select jsonb_agg(jsonb_build_array(t.id, t.ho_ten, t.nam_sinh, t.to_dan_pho, t.dia_chi, t.don_vi_id, t.nguon_ds,
-          (select coalesce(jsonb_agg(d.chi_tieu order by d.chi_tieu), '[]'::jsonb) from public.ct_tdp_dan_dau d where d.dan_id = t.id)) order by public.ct_tdp_bo_dau(t.ho_ten), t.nam_sinh) from top t), '[]'::jsonb)));
+          (select coalesce(jsonb_agg(d.chi_tieu order by d.chi_tieu), '[]'::jsonb) from public.ct_tdp_dan_dau d where d.dan_id = t.id)) order by t.hang, public.ct_tdp_bo_dau(t.ho_ten), t.nam_sinh) from top t), '[]'::jsonb)));
 end $$;
 revoke all on function public.ct_tdp_dan_tra_cuu(text, bigint, text) from public;
 grant execute on function public.ct_tdp_dan_tra_cuu(text, bigint, text) to authenticated;
